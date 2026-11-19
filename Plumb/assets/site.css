@@ -174,10 +174,6 @@ h1 .h1-p { color: var(--accent); }
 .btn.ghost:hover { border-color: var(--sim); color: var(--sim); background: transparent; }
 .btn svg { width: 16px; height: 16px; fill: currentColor; }
 .btn[disabled] { opacity: .5; cursor: default; }
-/* A button without a link yet (arXiv): no hover change, and a quieter "coming soon" label. */
-.btn:not([href]) { cursor: default; }
-.btn:not([href]):hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.btn .soon { font-size: 12px; opacity: .7; }
 .hero-text { max-width: var(--wide); }
 .tldr { margin: 28px 0 0; padding: 14px 20px; background: var(--surface); border-left: 3px solid var(--accent); font-size: 19px; line-height: 1.55; }
 ol.tldr { padding: 14px 20px 14px 44px; }
