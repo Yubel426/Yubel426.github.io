@@ -294,6 +294,14 @@ a.paper-preview:hover {
   opacity: 1;
 }
 
+.tenon-preview {
+  background: #242531;
+}
+
+.tenon-preview img, .tenon-preview video {
+  object-fit: contain;
+}
+
 .paper-preview.diagram {
   padding: 0.35rem;
   background: #fcfdfc;
