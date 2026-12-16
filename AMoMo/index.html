@@ -1,0 +1,1531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>AMoMo</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo/favicon.svg">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="AMoMo: The Future as a Query for World Motion Models. Contact and metric 3D motion from one RGB image and an instruction, in one video-transformer forward pass.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one 1040px reading column; figures break out to 1200px on white plates; the one-stroke logo is the only ornament. */
+:root {
+  --bg: #f5f7fa;
+  --surface: #ffffff;
+  --ink: #141b24;
+  --muted: #5a6573;
+  --line: #dde3ea;
+  --start: #3557d6;          /* trajectory start (circle) */
+  --end: #d2451e;            /* trajectory end (square) */
+  --accent: #2c49b8;
+  --hl: #e8edfb;             /* highlighted row */
+  --plate: #ffffff;          /* figures are authored on white */
+  --glass: rgba(14, 19, 27, 0.74);
+  --glass-line: rgba(255, 255, 255, 0.18);
+  --glass-ink: #eef3f9;
+  --font-display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --col: 1040px;
+  --wide: 1200px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f141b; --surface: #171e27; --ink: #e7ecf2; --muted: #9aa6b4; --line: #2a3441;
+    --start: #7d97ff; --end: #ff7b52; --accent: #9db0ff; --hl: #1f2a3d; --plate: #e4eaf2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f141b; --surface: #171e27; --ink: #e7ecf2; --muted: #9aa6b4; --line: #2a3441;
+  --start: #7d97ff; --end: #ff7b52; --accent: #9db0ff; --hl: #1f2a3d; --plate: #e4eaf2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+section[id] { scroll-margin-top: 76px; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 18px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+main { position: relative; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 56px; }
+
+/* ---------- floating mini-nav & theme toggle ---------- */
+.topnav {
+  position: fixed; top: 12px; left: 50%; z-index: 50;
+  transform: translate(-50%, -14px); opacity: 0; pointer-events: none;
+  transition: opacity .24s ease, transform .24s ease;
+  display: flex; align-items: center; gap: 2px;
+  padding: 5px 6px; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px -12px rgba(10, 20, 40, 0.28);
+  max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none;
+}
+.topnav::-webkit-scrollbar { display: none; }
+.topnav.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.topnav a {
+  font-family: var(--font-display); font-size: 13px; font-weight: 600;
+  color: var(--muted); text-decoration: none; white-space: nowrap;
+  padding: 5px 11px; border-radius: 999px; transition: color .15s, background .15s;
+}
+.topnav a:hover { color: var(--ink); }
+.topnav a.brand-pill { font-weight: 800; color: var(--ink); letter-spacing: -0.02em; padding-inline: 12px 10px; }
+.topnav a.active { background: var(--ink); color: var(--bg); }
+.topnav .sep { width: 1px; height: 16px; background: var(--line); margin-inline: 3px; flex: none; }
+.theme-btn {
+  width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); cursor: pointer;
+  display: grid; place-items: center; flex: none; transition: color .15s, border-color .15s;
+}
+.theme-btn:hover { color: var(--ink); border-color: var(--muted); }
+.theme-btn svg { width: 15px; height: 15px; }
+.topnav .theme-btn { width: 28px; height: 28px; border-color: transparent; background: transparent; }
+.hero-theme { position: absolute; top: 18px; right: max(18px, 3vw); z-index: 10; }
+.col { max-width: var(--col); margin-inline: auto; }
+.wide { max-width: var(--wide); margin-inline: auto; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.01em; margin: 0; }
+h2 { font-size: clamp(26px, 3.2vw, 34px); font-weight: 700; line-height: 1.15; }
+h3 { font-size: 20px; font-weight: 650; }
+p { margin: 0; }
+.eyebrow { font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+sub { font-size: 0.7em; }
+
+/* ---------- hero ---------- */
+.byline { display: grid; gap: 5px; }
+.hero .authors, .affiliations { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1.1em; }
+.hero .authors { color: var(--ink); }
+.hero .authors a { text-decoration: none; }
+.affiliations { font: 15px/1.5 var(--font-display); color: var(--muted); }
+.byline span { white-space: nowrap; }
+.byline sup { font-size: .68em; line-height: 0; }
+.affiliations sup { margin-right: .16em; }
+header.hero { padding-block: 56px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; text-align: center; }
+.hero h1 { font-size: clamp(44px, 7.4vw, 88px); font-weight: 800; line-height: 0.95; letter-spacing: -0.035em; }
+.hero .subtitle { font-family: var(--font-display); font-weight: 500; font-size: clamp(20px, 2.6vw, 30px); line-height: 1.2; color: var(--ink); max-width: none; }
+.hero .subtitle em { font-style: normal; background: linear-gradient(90deg, var(--start), var(--end)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand { width: min(540px, 86vw); }
+.logo { display: block; width: 100%; height: auto; overflow: visible; }
+.logo .stroke { stroke-dasharray: 1; animation: draw 1.8s cubic-bezier(.5,.05,.2,1) both; }
+.logo .s, .logo .e { transform-box: fill-box; transform-origin: center; }
+.logo .s { animation: pop .35s both; }
+.logo .e { animation: pop .4s 1.65s both; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes pop { from { opacity: 0; transform: scale(.4); } }
+@media (prefers-reduced-motion: reduce) { .logo .stroke, .logo .s, .logo .e { animation: none; } }
+.logo:not(.go) .stroke, .logo:not(.go) .s, .logo:not(.go) .e { animation-play-state: paused; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#hero3d { margin-top: 18px; }
+.authors { font-family: var(--font-display); font-size: 17px; color: var(--muted); }
+.links { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.btn {
+  font-family: var(--font-display); font-weight: 600; font-size: 15px;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 9px 18px; border-radius: 999px; text-decoration: none;
+  background: var(--ink); color: var(--bg); border: 1px solid var(--ink);
+}
+.btn.ghost { background: transparent; color: var(--muted); border-color: var(--line); cursor: default; }
+.btn:not(.ghost):hover { opacity: 0.86; }
+.btn svg { width: 16px; height: 16px; }
+.tldr {
+  max-width: 100%; font-size: clamp(19px, 2.15vw, 23px); line-height: 1.45; color: var(--muted);
+  margin-top: 4px;
+}
+.tldr b { color: var(--ink); font-weight: 600; }
+
+.video-wrap { position: relative; border-radius: 16px; overflow: hidden; background: #0d1117; box-shadow: 0 20px 52px -26px rgba(10,20,40,.5); border: 1px solid var(--line); }
+.video-wrap video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.video-wrap.is-idle { cursor: pointer; }
+.ov-play {
+  position: absolute; inset: 0; z-index: 2; border: 0; padding: 0; cursor: pointer;
+  background: radial-gradient(circle at 50% 50%, rgba(10, 14, 20, 0.18) 0%, rgba(10, 14, 20, 0.36) 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  color: var(--glass-ink); transition: background .2s ease;
+}
+.ov-play:hover { background: radial-gradient(circle at 50% 50%, rgba(10, 14, 20, 0.08) 0%, rgba(10, 14, 20, 0.28) 100%); }
+.ov-play-ring {
+  width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--glass); border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), background .2s ease;
+}
+.ov-play:hover .ov-play-ring { transform: scale(1.07); background: rgba(20, 27, 38, 0.88); }
+.ov-play-ring svg { width: 28px; height: 28px; margin-left: 3px; }
+.ov-play-meta {
+  font-family: var(--font-display); font-size: 13.5px; font-weight: 600; letter-spacing: 0.01em;
+  padding: 6px 14px; border-radius: 999px;
+  background: var(--glass); border: 1px solid var(--glass-line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.video-wrap:not(.is-idle) .ov-play { display: none; }
+.caption { font-size: 15.5px; line-height: 1.5; color: var(--muted); margin-top: 12px; }
+.caption b { color: var(--ink); font-weight: 600; }
+
+/* ---------- headline numbers ---------- */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.stat { padding: 18px 22px; display: grid; gap: 4px; align-content: start; }
+.stat + .stat { border-left: 1px solid var(--line); }
+.stat .num { font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 3.6vw, 40px); line-height: 1.05; letter-spacing: -0.025em; color: var(--start); }
+.stat .num small { font-size: 0.48em; font-weight: 600; margin-left: 3px; color: var(--muted); }
+.stat .lbl { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--ink); }
+.stat .cmp { font-size: 14.5px; color: var(--muted); line-height: 1.42; }
+@media (max-width: 760px) { .stats { grid-template-columns: 1fr; } .stat + .stat { border-left: 0; border-top: 1px solid var(--line); } }
+
+/* ---------- sections ---------- */
+section { margin-top: 84px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.sec-head { display: grid; gap: 8px; }
+.prose { display: grid; gap: 14px; }
+.plate { background: var(--plate); border-radius: 14px; padding: clamp(10px, 1.5vw, 18px); border: 1px solid var(--line); }
+.plate img { display: block; width: 100%; height: auto; border-radius: 6px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .plate { border-color: rgba(255,255,255,.12); box-shadow: 0 18px 44px -24px rgba(0,0,0,.6); }
+  :root:not([data-theme="light"]) .plate img { mix-blend-mode: multiply; }
+}
+:root[data-theme="dark"] .plate { border-color: rgba(255,255,255,.12); box-shadow: 0 18px 44px -24px rgba(0,0,0,.6); }
+:root[data-theme="dark"] .plate img { mix-blend-mode: multiply; }
+.split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 36px; align-items: center; }
+@media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+.steps { display: grid; gap: 14px; counter-reset: s; margin: 0; padding: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; counter-increment: s; align-items: start; }
+.steps li::before { content: counter(s); font-family: var(--font-mono); font-size: 13px; font-weight: 600; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--start); color: var(--start); margin-top: 2px; }
+.steps li:last-child::before { border-radius: 6px; border-color: var(--end); color: var(--end); }
+.steps.row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 2px; }
+.steps.row li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; font-size: 16.5px; line-height: 1.52; }
+@media (max-width: 820px) { .steps.row { grid-template-columns: 1fr; gap: 10px; } }
+.steps b { font-family: var(--font-display); font-weight: 700; display: block; margin-bottom: 3px; color: var(--ink); }
+
+/* ---------- tabs ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab {
+  font-family: var(--font-display); font-size: 14.5px; font-weight: 600;
+  padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--muted); cursor: pointer;
+}
+.tab:hover { color: var(--ink); border-color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* ---------- table ---------- */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; min-width: 880px; font-family: var(--font-display); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 8px; text-align: right; white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; padding-left: 16px; }
+td:last-child, th:last-child { padding-right: 16px; }
+thead th { font-weight: 600; color: var(--muted); font-size: 13px; }
+thead tr:first-child th { color: var(--ink); font-size: 14px; border-bottom: 1px solid var(--line); text-align: center; }
+thead tr:last-child th { border-bottom: 1px solid var(--line); }
+tbody tr + tr td { border-top: 1px solid var(--line); }
+td.g, th.g { border-left: 1px solid var(--line); }
+tr.ours td { background: var(--hl); font-weight: 700; }
+td.best { font-weight: 700; color: var(--ink); }
+td.second { text-decoration: underline; text-underline-offset: 3px; }
+.ood-pill { display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 7px; margin-left: 5px; border-radius: 999px; background: var(--hl); color: var(--start); vertical-align: 1px; }
+.table-note { font-size: 15px; color: var(--muted); }
+
+/* ---------- galleries ---------- */
+.case-head { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.case-head .ds { font-family: var(--font-display); font-weight: 700; font-size: 14px; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; }
+.case-head .instr { font-style: italic; font-size: 19px; }
+.panels { display: grid; gap: 10px; }
+.panels.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.panels.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .panels.n4, .panels.n3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+figure.panel { margin: 0; display: grid; gap: 6px; }
+figure.panel .imgbox { background: var(--plate); border-radius: 8px; overflow: hidden; border: 1px solid var(--line); aspect-ratio: 3 / 2; }
+figure.panel.mark .imgbox { outline: 2.5px solid var(--start); outline-offset: -1px; }
+figure.panel img { display: block; width: 100%; height: 100%; object-fit: cover; }
+figure.panel figcaption { display: flex; justify-content: space-between; gap: 8px; font-family: var(--font-display); font-size: 14px; font-weight: 600; }
+figure.panel figcaption .err { font-family: var(--font-mono); font-weight: 500; color: var(--muted); }
+figure.panel.mark figcaption .err { color: var(--start); font-weight: 600; }
+.legend { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 13.5px; color: var(--muted); flex-wrap: wrap; }
+.legend img { width: 64px; height: 9px; border-radius: 2px; }
+.legend .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--start); display: inline-block; }
+.legend .sq { width: 10px; height: 10px; background: var(--end); display: inline-block; }
+
+details { border-top: 1px solid var(--line); padding-top: 14px; }
+summary { font-family: var(--font-display); font-weight: 600; cursor: pointer; color: var(--accent); }
+details[open] summary { margin-bottom: 14px; }
+
+.bib { position: relative; }
+.bib pre { margin: 0; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6; }
+.copy { position: absolute; top: 10px; right: 10px; font-family: var(--font-display); font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+/* ---------- hero 3D apartment ---------- */
+.h3d { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16 / 9; min-height: 360px; background: radial-gradient(120% 90% at 50% 15%, #1d2633 0%, #0d1117 72%); box-shadow: 0 22px 60px -30px rgba(10,20,40,.55); border: 1px solid var(--line); }
+.h3d canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.h3d canvas:active { cursor: grabbing; }
+.h3d::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 86px; background: linear-gradient(180deg, rgba(10,14,20,.32), rgba(10,14,20,0)); pointer-events: none; z-index: 1; }
+.h3d-label, .h3d-chips { z-index: 2; }
+/* controls laid over a stage: view switch top right, play/pause bottom right */
+.ov-seg { position: absolute; top: 14px; right: 14px; z-index: 3; display: inline-flex; padding: 4px; border-radius: 999px; background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.ov-seg button { font-family: var(--font-display); font-size: 14px; font-weight: 700; border: 0; background: transparent; color: var(--glass-ink); padding: 7px 15px; border-radius: 999px; cursor: pointer; }
+.ov-seg button[aria-pressed="true"] { background: #eef2f7; color: #10151c; }
+.ov-seg[hidden], .pp-btn[hidden] { display: none; }
+.pp-btn { position: absolute; right: 12px; bottom: 12px; z-index: 3; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--glass-line); background: var(--glass); color: #fff; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.pp-btn svg { width: 14px; height: 14px; }
+.zoom-ctl {
+  position: absolute; right: 12px; bottom: 60px; z-index: 3;
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0,0,0,.25);
+}
+.zoom-ctl.bottom-corner { bottom: 12px; }
+.zoom-ctl[hidden] { display: none; }
+.zoom-ctl button {
+  width: 38px; height: 34px; border: 0; background: transparent; color: #fff;
+  font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1;
+  display: grid; place-items: center; cursor: pointer; padding: 0;
+}
+.zoom-ctl button + button { border-top: 1px solid rgba(255,255,255,.14); }
+.zoom-ctl button:hover { background: rgba(255,255,255,.14); }
+.h3d-render { position: absolute; inset: 0; z-index: 1; background: #0d1117; pointer-events: none; }   /* drags reach the 3D canvas underneath */
+.h3d-render video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.h3d-label { position: absolute; left: 14px; top: 14px; right: 280px; display: grid; gap: 4px; pointer-events: none; }
+.h3d-label .k { font-family: var(--font-display); font-size: 12.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #aab6c6; }
+.h3d-label .instr { justify-self: start; padding: 7px 16px; color: var(--glass-ink); background: var(--glass); border: 1px solid var(--glass-line); border-radius: 999px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: 0 6px 20px rgba(0,0,0,.26); font-style: italic; font-size: clamp(15.5px, 1.75vw, 19.5px); line-height: 1.3; max-width: 72ch; }
+.h3d-chips { position: absolute; left: 62px; right: 62px; bottom: 12px; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.chip3d { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: #e9eef5; background: rgba(14,19,27,.72); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 5px 11px; cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.chip3d:hover { border-color: rgba(255,255,255,.45); }
+.chip3d[aria-pressed="true"] { background: #eef2f7; color: #10151c; border-color: #eef2f7; }
+@media (max-width: 760px) { .h3d-label { right: 14px; top: 64px; } }
+@media (max-width: 640px) {
+  .h3d { aspect-ratio: 4 / 5; }
+  .h3d-chips { left: 12px; right: 60px; }
+  .h3d-chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
+  .chip3d { flex: none; }
+}
+/* ---------- robustness sweeps ---------- */
+.rb-stage { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; box-shadow: 0 18px 48px -26px rgba(10,20,40,.45); border: 1px solid var(--line); }
+.rb-stage video { display: block; width: 100%; height: 100%; }
+.rb-stage .rb-pill { position: absolute; top: 14px; pointer-events: none; color: var(--glass-ink); background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 7px 16px; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.26); font-size: clamp(15px, 1.7vw, 19px); line-height: 1.3; }
+.rb-stage .rb-instr { left: 14px; font-style: italic; }
+.rb-stage .rb-speed { right: 14px; font-family: var(--font-mono); font-size: 13.5px; font-weight: 500; padding: 7px 14px; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .rb-stage .rb-pill { top: 10px; font-size: 12.5px; padding: 5px 11px; } .rb-stage .rb-instr { left: 10px; } .rb-stage .rb-speed { right: 10px; } }
+.rb-bar { display: flex; align-items: center; gap: 14px; font-family: var(--font-display); font-size: 14px; color: var(--muted); }
+.rb-bar input[type="range"] { flex: 1; min-width: 0; accent-color: var(--start); }
+.rb-bar .mono { min-width: 9ch; text-align: right; font-size: 13px; }
+.round-btn { width: 36px; height: 36px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.round-btn svg { width: 14px; height: 14px; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1px solid var(--line); }
+.fact { padding: 14px 16px; display: grid; gap: 2px; }
+.fact + .fact { border-left: 1px solid var(--line); }
+.fact .num { font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: -0.01em; line-height: 1.1; }
+.fact .num small { font-size: .55em; color: var(--muted); font-weight: 600; margin-left: 2px; }
+.fact .lbl { font-size: 14.5px; color: var(--muted); line-height: 1.35; }
+@media (max-width: 720px) { .facts { grid-template-columns: 1fr; } .fact + .fact { border-left: 0; border-top: 1px solid var(--line); } }
+/* ---------- one image, many instructions ---------- */
+.ask-console { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; }
+.ask-row { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.ask-row + .ask-row { border-top: 1px solid var(--line); padding-top: 12px; }
+.ask-k { font-family: var(--font-display); font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); padding-top: 6px; }
+@media (max-width: 680px) { .ask-row { grid-template-columns: 1fr; gap: 6px; } .ask-k { padding-top: 0; } }
+.ask-instrs { display: flex; flex-wrap: wrap; gap: 6px; }
+.ichip { font-family: var(--font-body); font-style: italic; font-size: 15.5px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; text-align: left; transition: border-color .15s, color .15s; }
+.ichip:hover { color: var(--ink); border-color: var(--muted); }
+.ichip[aria-pressed="true"] { color: var(--ink); background: var(--hl); border-color: var(--start); font-weight: 600; }
+.ask-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 820px) { .ask-grid { grid-template-columns: 1fr; } }
+.ask-pane { position: relative; border-radius: 14px; overflow: hidden; background: #10151c; aspect-ratio: 16 / 9; border: 1px solid var(--line); }
+.ask-pane canvas { display: block; width: 100%; height: 100%; }
+.ask-pane.three canvas { touch-action: none; cursor: grab; }
+.ask-pane.three canvas:active { cursor: grabbing; }
+.ask-tag { z-index: 2; position: absolute; left: 12px; top: 12px; font-family: var(--font-display); font-size: 13px; font-weight: 600; line-height: 1.3; padding: 6px 13px; color: var(--glass-ink); background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 999px; box-shadow: 0 4px 16px rgba(0,0,0,.24); pointer-events: none; }
+.ov-stack { position: absolute; left: 14px; top: 14px; right: 270px; z-index: 2; display: grid; gap: 6px; justify-items: start; pointer-events: none; }
+.ov-stack > span { color: var(--glass-ink); background: var(--glass); border: 1px solid var(--glass-line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.26); }
+.ov-stack .ov-instr { font-style: italic; font-size: clamp(15px, 1.65vw, 19px); line-height: 1.3; padding: 7px 16px; }
+.ov-stack .ov-tag { font-size: 13.5px; line-height: 1.3; padding: 5px 12px; }
+.ov-stack .ov-instr:empty { display: none; }
+@media (max-width: 760px) { .ov-stack { right: 14px; top: 62px; left: 12px; } }
+@media (max-width: 640px) { .ov-stack .ov-instr { font-size: 13.5px; padding: 5px 12px; } .ov-stack .ov-tag { font-size: 12px; } .ask-tag { font-size: 12px; padding: 4px 10px; } }
+.ask-msg { z-index: 2; position: absolute; inset: 0; display: grid; place-items: center; color: #aab6c6; font-family: var(--font-display); font-size: 15px; pointer-events: none; }
+#ask-scenes .tab { font-size: 14px; padding: 6px 13px; }
+.ask-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; }
+.ask-rail { display: grid; gap: 8px; }
+.rail-item { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.rail-item.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.rail-btn { display: block; width: 100%; text-align: left; font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--muted); background: transparent; border: 0; padding: 11px 14px; cursor: pointer; }
+.rail-item.on .rail-btn { color: var(--ink); }
+.rail-sub { display: none; padding: 0 14px 13px; font-family: var(--font-display); font-size: 13px; color: var(--muted); gap: 8px; }
+.rail-item.on .rail-sub { display: grid; }
+.rail-sub .seg { justify-self: start; }
+.rail-sub .seg button { padding: 4px 11px; font-size: 12.5px; }
+.rail-sub input[type="range"] { width: 100%; accent-color: var(--start); margin: 0; }
+.rail-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--start); }
+.mini-key { display: flex; align-items: center; gap: 6px; }
+.mini-key .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--start); }
+.mini-key .sq { width: 9px; height: 9px; background: var(--end); }
+.mini-key .bar { width: 46px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--start), #29b6e8, #3fd17a, #f2d43a, #f28c28, var(--end)); }
+@media (max-width: 960px) { .ask-layout { grid-template-columns: 1fr; } .ask-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ask-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); }
+.seg button { font-family: var(--font-display); font-size: 13.5px; font-weight: 600; border: 0; background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.ask-sub { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 14px; color: var(--muted); flex: 1; min-width: 240px; }
+.ask-sub input[type="range"] { flex: 1; min-width: 0; accent-color: var(--start); }
+.ask-note { font-size: 15px; color: var(--muted); line-height: 1.5; }
+.cbar { width: 72px; height: 9px; border-radius: 2px; display: inline-block; vertical-align: middle; background: linear-gradient(90deg, #000004, #4f127b, #b5367a, #fb8761, #fcfdbf); }
+/* ---------- gallery ---------- */
+.gal-prompt { font-family: var(--font-body); font-style: italic; font-size: 18px; line-height: 1.4; margin: 0; color: var(--ink); min-height: 2.8em; display: flex; align-items: flex-end; }
+.gal-layout { display: grid; grid-template-columns: minmax(0, 1fr) 224px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .gal-layout { grid-template-columns: 1fr; } }
+#gal-pane { aspect-ratio: 4 / 3; }
+#gal-pane canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#gal-3d { touch-action: none; cursor: grab; }
+#gal-3d:active { cursor: grabbing; }
+#gal-2d { z-index: 1; pointer-events: none; transition: opacity .35s ease; }
+#gal-pane.is3d #gal-2d { opacity: 0; }
+#gal-pane:not(.is3d) #gal-msg { display: none; }
+.gal-hint-pill {
+  position: absolute; left: 14px; bottom: 14px; z-index: 3; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--font-display); font-size: 13px; font-weight: 600;
+  padding: 6px 13px; border-radius: 999px;
+  color: var(--glass-ink); background: var(--glass); border: 1px solid var(--glass-line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0,0,0,.25); transition: opacity .25s ease;
+}
+.gal-hint-pill svg { width: 14px; height: 14px; opacity: .88; }
+#gal-pane.is3d .gal-hint-pill { opacity: 0; }
+.gal-side { display: grid; gap: 10px; align-content: start; }
+.gal-side-note { font-size: 14px; line-height: 1.45; color: var(--muted); padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.gal-side-note b { font-family: var(--font-display); color: var(--ink); font-weight: 650; }
+.gal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.site-foot { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; font-family: var(--font-display); font-size: 14px; color: var(--muted); }
+.site-foot a { color: var(--muted); text-decoration: none; }
+.site-foot a:hover { color: var(--ink); }
+.site-foot .foot-links { display: flex; gap: 16px; flex-wrap: wrap; }
+.gal-side .k { font-family: var(--font-display); font-size: 12.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.gal-side .gal-prompt { min-height: 0; display: block; }
+.gal-side .gal-legend { flex-direction: column; align-items: stretch; }
+.gal-side .gal-legend button { justify-content: flex-start; }
+.gal-side .gal-legend button .v { margin-left: auto; }
+.gal-hint { font-size: 14.5px; color: var(--muted); line-height: 1.45; margin: 0; }
+.gal-legend { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.gal-legend button { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.gal-legend button .sw { width: 18px; height: 4px; border-radius: 2px; }
+.gal-legend button .v { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gal-legend button[aria-pressed="false"] { opacity: .42; }
+.gal-legend button[aria-pressed="false"] .sw { background: var(--line) !important; }
+.gal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; margin-top: 4px; }
+.gal-card { display: grid; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); cursor: pointer; text-align: left; color: var(--muted); }
+.gal-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #10151c; }
+.gal-card span { font-family: var(--font-display); font-size: 12.5px; line-height: 1.35; padding: 6px 9px 8px; }
+.gal-card b { color: var(--ink); font-weight: 650; }
+.gal-card .d { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; margin-right: 4px; }
+.gal-card .d::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: 1px; }
+.gal-card .d:first-of-type { color: var(--ink); font-weight: 650; }
+.gal-card:hover { border-color: var(--muted); }
+.gal-card[aria-pressed="true"] { border-color: var(--start); box-shadow: 0 0 0 2px var(--start); }
+.gal-card[hidden] { display: none; }
+</style>
+
+<main id="top">
+  <nav class="topnav" id="topnav" aria-label="Section navigation">
+    <a href="#top" class="brand-pill">AMoMo</a>
+    <span class="sep" aria-hidden="true"></span>
+    <a href="#video">Overview</a>
+    <a href="#method">Method</a>
+    <a href="#ask">Interactive</a>
+    <a href="#gallery">Gallery</a>
+    <a href="#results">Results</a>
+    <a href="#robust">Robustness</a>
+    <a href="#bibtex">BibTeX</a>
+    <span class="sep" aria-hidden="true"></span>
+    <button class="theme-btn" type="button" data-theme-toggle aria-label="Toggle color theme"></button>
+  </nav>
+  <button class="theme-btn hero-theme" type="button" data-theme-toggle aria-label="Toggle color theme"></button>
+
+  <header class="hero wide" id="hero-head">
+    <h1 class="brand"><span class="sr">AMoMo</span><svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="-160 -1220 5000 1340" aria-hidden="true"><defs><linearGradient id="logo-g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4680" y2="0"><stop offset="0" stop-color="var(--start)"/><stop offset=".5" stop-color="#2fb3a5"/><stop offset=".75" stop-color="#e7c33a"/><stop offset="1" stop-color="var(--end)"/></linearGradient></defs><path class="stroke" pathLength="1" d="M0,0 L380,-1100 L760,0 L760,-1100 L1190,-374 L1620,-1100 L1620,-550 A550,550 0 0 0 2720,-550 A550,550 0 0 0 1620,-550 A550,550 0 0 0 2720,-550 L2720,0 L2720.0,-1100 L3150.0,-374 L3580.0,-1100 L3580.0,-550 A550,550 0 0 0 4680,-550 A550,550 0 0 0 3580,-550 A550,550 0 0 0 4680,-550" fill="none" stroke="url(#logo-g)" stroke-width="150" stroke-linejoin="round" stroke-linecap="round"/><circle class="s" cx="380" cy="-330" r="150" fill="var(--start)"/></svg><noscript><style>.logo .stroke, .logo .s, .logo .e { animation-play-state: running; }</style></noscript><script>setTimeout(() => document.querySelector(".logo").classList.add("go"), 1200);</script></h1>
+    <p class="subtitle"><em>The Future as a Query</em> for World Motion Models</p>
+    <div class="byline"><p class="authors">
+      <span><a href="https://yubel426.github.io/">Xiaoqian Liang</a><sup>1</sup></span>
+      <span><a href="https://hyuanchen.github.io/">Hongyuan Chen</a><sup>1</sup></span>
+      <span><a href="https://scholar.google.com/citations?user=9sh3BnsAAAAJ&amp;hl=en">Yongshan Zhu</a><sup>1</sup></span>
+      <span><a href="https://hbb1.github.io/">Binbin Huang</a><sup>2</sup></span>
+      <span><a href="https://apchenstu.github.io/">Anpei Chen</a><sup>1</sup></span>
+    </p><p class="affiliations"><span><sup>1</sup>Westlake University</span> <span><sup>2</sup>The University of Hong Kong</span></p></div>
+    <nav class="links" aria-label="Project resources">
+      <span class="btn ghost" title="Link added at release"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3h12M2 8h12M2 13h8"/></svg>arXiv · soon</span>
+      <a class="btn" href="https://github.com/Inception3D/AMoMo" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Code</a>
+      <a class="btn" href="https://huggingface.co/Inception3D/AMoMo" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.5 14 4.8v6.4L8 14.5 2 11.2V4.8L8 1.5z"/><path d="M2 4.8 8 8.1l6-3.3M8 8.1v6.4"/></svg>Model</a>
+      <a class="btn" href="https://huggingface.co/datasets/Inception3D/AMoMo" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="8" cy="3.5" rx="5.4" ry="2"/><path d="M2.6 3.5v8c0 2.7 10.8 2.7 10.8 0v-8M2.6 7.5c0 2.7 10.8 2.7 10.8 0"/></svg>Data</a>
+    </nav>
+    <p class="tldr">Forecasting <b>contact</b> and <b>metric 3D motion</b> from one RGB image and an instruction in <b>0.35 s</b>.</p>
+  </header>
+
+  <section class="wide" id="hero3d">
+    <div class="h3d" id="h3d">
+      <canvas id="h3d-canvas" aria-label="Interactive 3D apartment with thirteen predicted trajectories"></canvas>
+      <div class="h3d-label"><span class="instr" id="h3d-instr">Rendered apartment overview.</span></div>
+      <div class="h3d-render" id="h3d-render">
+        <video id="h3d-rvid" muted playsinline loop preload="metadata" poster="assets/hero/render/overview.jpg?v=mughandle" src="assets/hero/render/overview.mp4?v=mughandle" aria-label="Rendered apartment overview"></video>
+      </div>
+      <script>
+        document.getElementById("h3d-rvid").autoplay = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      </script>
+      <div class="h3d-chips" id="h3d-chips" role="group" aria-label="Instructions"></div>
+      <div class="ov-seg" id="h3d-mode" hidden role="group" aria-label="View"><button type="button" data-mode="cloud" aria-pressed="false">Interactive 3D</button><button type="button" data-mode="render" aria-pressed="true">Rendered</button></div>
+      <button class="pp-btn" id="h3d-pp" hidden type="button" aria-label="Pause"></button>
+    </div>
+  </section>
+
+
+
+
+  <section class="wide" id="video">
+    <div class="col sec-head" style="margin:0;max-width:none"><span class="eyebrow">Overview</span></div>
+    <div class="video-wrap is-idle" id="ov-wrap">
+      <video id="ov-vid" playsinline preload="metadata" width="2560" height="1440"
+             aria-label="AMoMo overview video" poster="assets/video/amomo-overview-poster.jpg">
+        <source src="assets/video/amomo-overview.mp4" type="video/mp4">
+        <a href="assets/video/amomo-overview.mp4">Watch the overview video</a>
+      </video>
+      <button class="ov-play" id="ov-play" type="button" aria-label="Play overview video (2:23, with narration)">
+        <span class="ov-play-ring"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
+        <span class="ov-play-meta">Watch overview · <span class="mono">2:23</span></span>
+      </button>
+    </div>
+  </section>
+
+  <section class="wide" id="method">
+    <div class="col sec-head" style="margin:0;max-width:none"><span class="eyebrow">Method</span><h2>The Future as a Query</h2></div>
+    <div class="prose">
+      <p>In a video diffusion model, the noisy future frame looks at the current frame to decide what happens next. AMoMo runs Wan2.2 once and reads where the future tokens look. No future frame is generated, and no point or mask is needed as input.</p>
+    </div>
+    <div class="plate"><img src="assets/fig/pipeline_tight.jpg" alt="Pipeline: RGB image, future noise tokens and instruction enter the Wan2.2 DiT with LoRA; observed features and the future attention map feed a pixel-aligned decoder with metric depth, which outputs a 3D trajectory" loading="lazy" width="2600" height="1045"></div>
+  </section>
+
+  <section class="wide" id="ask">
+    <div class="sec-head"><span class="eyebrow">Interactive</span><h2>Instruction Following</h2></div>
+    <div class="ask-console">
+      <div class="ask-row"><span class="ask-k">Scene</span><div class="tabs" role="tablist" aria-label="Scene" id="ask-scenes"></div></div>
+      <div class="ask-row"><span class="ask-k">Prompt</span><div class="ask-instrs" id="ask-instrs" role="group" aria-label="Instruction"></div></div>
+    </div>
+    <div class="ask-layout">
+      <div class="ask-rail" id="ask-layers" role="group" aria-label="Left panel">
+        <div class="rail-item on" data-layer="forecast"><button type="button" class="rail-btn">Forecast</button><div class="rail-sub"><span class="mini-key"><span class="dot"></span>start<span class="bar"></span>end<span class="sq"></span></span></div><i class="rail-prog"></i></div>
+        <div class="rail-item" data-layer="attention"><button type="button" class="rail-btn">Future attention</button><div class="rail-sub"><span>DiT block</span><span class="seg"><button type="button" data-b="0" aria-pressed="true">10</button><button type="button" data-b="1" aria-pressed="false">20</button><button type="button" data-b="2" aria-pressed="false">30</button></span><span class="mini-key"><span>low</span><span class="cbar"></span><span>high</span></span></div><i class="rail-prog"></i></div>
+        <div class="rail-item" data-layer="heat"><button type="button" class="rail-btn">Waypoint heatmaps</button><div class="rail-sub"><span id="ask-wpn">Waypoint 1 / 16</span><input type="range" id="ask-wp" min="0" max="15" step="1" value="0" aria-label="Waypoint"></div><i class="rail-prog"></i></div>
+      </div>
+      <div class="ask-grid">
+        <div class="ask-pane" id="ask-2d-pane"><canvas id="ask-2d" aria-label="Observed image with the selected layer"></canvas><span class="ask-tag" id="ask-tag2d">Image</span></div>
+        <div class="ask-pane three" id="ask-3d-pane"><canvas id="ask-3d" aria-label="3D forecast in the point cloud; drag to orbit"></canvas><span class="ask-tag">3D point cloud · drag to orbit</span><div class="ask-msg" id="ask-msg">Loading…</div><button class="pp-btn" id="ask-pp" type="button" aria-label="Pause"></button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wide" id="gallery">
+    <div class="sec-head"><span class="eyebrow">Qualitative</span><h2>Comparison Gallery</h2></div>
+    <div class="gal-layout">
+      <div class="ask-pane" id="gal-pane">
+        <canvas id="gal-3d" aria-label="Test image; drag to view the forecasts of every method in 3D"></canvas>
+        <canvas id="gal-2d" aria-hidden="true"></canvas>
+        <div class="ov-stack"><span class="ov-instr" id="gal-prompt"></span></div>
+        <div class="ov-seg" id="gal-mode" role="group" aria-label="View"><button type="button" data-m3d="0" aria-pressed="true">2D Image</button><button type="button" data-m3d="1" aria-pressed="false">Interactive 3D</button></div>
+        <span class="gal-hint-pill" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><ellipse cx="8" cy="8" rx="2.6" ry="6"/><path d="M2 8h12"/></svg>Drag anywhere to orbit in 3D</span>
+        <div class="ask-msg" id="gal-msg">Loading…</div>
+      </div>
+      <div class="gal-side">
+        <span class="k">3D error (ADE)</span>
+        <div class="gal-legend" id="gal-legend" role="group" aria-label="Methods"></div>
+        <p class="gal-side-note"><b>Click a method</b> above to toggle its trajectory, or <b>drag the scene</b> to inspect all four forecasts in metric 3D point cloud space.</p>
+      </div>
+    </div>
+    <div class="gal-bar">
+      <div class="tabs" role="tablist" aria-label="Dataset domain" id="gal-tabs"></div>
+    </div>
+    <div class="gal-grid" id="gal-grid" role="group" aria-label="Cases"></div>
+  </section>
+
+  <section class="wide" id="results">
+    <div class="sec-head"><span class="eyebrow">Results</span></div>
+    <div class="stats" aria-label="Key quantitative highlights">
+      <div class="stat">
+        <span class="num">13.8<small>cm</small></span>
+        <span class="lbl">Overall 3D error (ADE<sub>a</sub>)</span>
+        <span class="cmp">44% lower than prior SOTA (24.7 cm AFUN) across all seven benchmarks</span>
+      </div>
+      <div class="stat">
+        <span class="num">8.3<small>cm</small></span>
+        <span class="lbl">Real-robot benchmarks</span>
+        <span class="cmp">40% lower than 3D-HAMSTER (13.8 cm) without a given contact point</span>
+      </div>
+      <div class="stat">
+        <span class="num">0.35<small>s</small></span>
+        <span class="lbl">Single forward pass</span>
+        <span class="cmp">1,878× faster than video-generation world models (661 s Dream2Flow)</span>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Input setting">
+      <button class="tab" role="tab" id="tab-free" aria-selected="true" data-set="free">Without contact input</button>
+      <button class="tab" role="tab" id="tab-given" aria-selected="false" data-set="given">With ground-truth contact</button>
+    </div>
+    <div class="table-scroll" role="tabpanel" aria-labelledby="tab-free"><table id="sota"></table></div>
+
+  </section>
+
+  <section class="wide" id="robust">
+    <div class="sec-head"><span class="eyebrow">Robustness</span><h2>Robustness to Scene Changes</h2></div>
+    <p>The instruction is the same for every frame. Between frames we move the camera, the mug, the bowl, or all three, and render a new RGB-D image. Each frame is forecast on its own, with no contact input.</p>
+    <div class="tabs" role="tablist" aria-label="What moves" id="rb-tabs">
+      <button class="tab" role="tab" type="button" data-seg="A" aria-selected="true">Camera moves</button>
+      <button class="tab" role="tab" type="button" data-seg="B" aria-selected="false">Mug moves</button>
+      <button class="tab" role="tab" type="button" data-seg="C" aria-selected="false">Bowl moves</button>
+      <button class="tab" role="tab" type="button" data-seg="D" aria-selected="false">Everything moves</button>
+    </div>
+    <div class="rb-stage"><video id="rb-video" src="assets/robust/sweep_A.mp4" poster="assets/robust/sweep_A.jpg" muted playsinline preload="metadata" loop aria-label="Forecasts for every frame of a sweep"></video><span class="rb-pill rb-instr">Put the white mug in the green bowl.</span><span class="rb-pill rb-speed" id="rb-speed" aria-live="off">forecast – s</span><button class="pp-btn" id="rb-pp" type="button" aria-label="Pause"></button></div>
+  </section>
+
+  <section class="wide" id="bibtex">
+    <div class="sec-head"><span class="eyebrow">Citation</span></div>
+    <div class="bib">
+      <button class="copy" id="copy" type="button">Copy</button>
+<pre id="bibtext">@article{amomo2026,
+  title   = {AMoMo: The Future as a Query for World Motion Models},
+  author  = {Liang, Xiaoqian and Chen, Hongyuan and Zhu, Yongshan and Huang, Binbin and Chen, Anpei},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+    </div>
+  </section>
+</main>
+<script type="application/json" id="gal-data" data-src="assets/gallery/cases.json"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+
+  /* ---------- theme, sticky nav & overview video ---------- */
+  (function chrome() {
+    const SUN = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M12.6 3.4l-1.3 1.3M4.7 11.3l-1.3 1.3"/></svg>';
+    const MOON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.2 10.2A5.8 5.8 0 0 1 5.8 2.8a5.8 5.8 0 1 0 7.4 7.4z"/></svg>';
+    const root = document.documentElement;
+    const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    const syncThemeUI = () => {
+      const dark = isDark();
+      document.querySelectorAll("[data-theme-toggle]").forEach(b => {
+        b.innerHTML = dark ? SUN : MOON;
+        b.title = dark ? "Switch to light mode" : "Switch to dark mode";
+      });
+    };
+    try { const saved = localStorage.getItem("amomo-theme"); if (saved === "light" || saved === "dark") root.dataset.theme = saved; } catch {}
+    syncThemeUI();
+    document.querySelectorAll("[data-theme-toggle]").forEach(b => b.addEventListener("click", () => {
+      const next = isDark() ? "light" : "dark";
+      root.dataset.theme = next;
+      try { localStorage.setItem("amomo-theme", next); } catch {}
+      syncThemeUI();
+    }));
+
+    const nav = $("#topnav"), hero = $("#hero-head");
+    if (nav && hero) {
+      new IntersectionObserver(es => nav.classList.toggle("on", !es[0].isIntersecting), { threshold: 0.05 }).observe(hero);
+      const links = [...nav.querySelectorAll('a[href^="#"]:not(.brand-pill)')];
+      const secMap = new Map(links.map(a => [a.getAttribute("href").slice(1), a]));
+      const vis = new Set();
+      const pickActive = () => {
+        let chosen = null;
+        for (const [id, a] of secMap) if (vis.has(id)) { chosen = a; break; }
+        links.forEach(a => a.classList.toggle("active", a === chosen));
+      };
+      secMap.forEach((_, id) => {
+        const el = document.getElementById(id);
+        if (el) new IntersectionObserver(es => { es[0].isIntersecting ? vis.add(id) : vis.delete(id); pickActive(); }, { rootMargin: "-20% 0px -55% 0px" }).observe(el);
+      });
+    }
+
+    const wrap = $("#ov-wrap"), vid = $("#ov-vid"), btn = $("#ov-play");
+    if (wrap && vid && btn) {
+      const startVideo = () => {
+        if (!wrap.classList.contains("is-idle")) return;
+        wrap.classList.remove("is-idle");
+        vid.controls = true;
+        vid.play().catch(() => {});
+      };
+      btn.addEventListener("click", startVideo);
+      vid.addEventListener("click", startVideo);
+    }
+  })();
+
+  /* ---------- main table ---------- */
+  const groups = ["AFUN-eval", "Robot test sets", "LIBERO", "All seven"];
+  const groupLabel = g => g === "LIBERO" ? 'LIBERO <span class="ood-pill">Zero-shot</span>' : g;
+  const SOTA = {
+    free: [
+      ["Dream2Flow", [40.1,47.5,19.9,34.7, 31.4,36.1,22.3,32.3, 33.1,36.5,22.3,34.5, 35.4,41.0,21.2,33.7], "661"],
+      ["AFUN", [22.5,28.1,12.0,20.4, 28.2,30.9,19.1,30.7, 21.1,26.4,18.6,32.4, 24.7,29.1,16.0,26.5], "0.380"],
+      ["3D-HAMSTER", [40.9,46.7,16.6,28.7, 13.8,13.4,11.4,15.1, 27.7,30.1,16.8,27.7, 27.4,30.1,14.4,22.7], "3.91"],
+      ["RoboTracer", [51.5,56.4,18.0,31.7, 27.6,25.7,32.5,36.2, 33.7,31.9,23.2,30.2, 38.7,39.7,25.0,33.4], "3.05"],
+      ["AMoMo", [18.5,21.6,9.9,16.8, 8.3,8.7,6.9,9.0, 16.3,13.1,13.4,22.4, 13.8,14.8,9.1,14.3], "0.352", true],
+    ],
+    given: [
+      ["Dream2Flow", [20.4,35.7,20.4,35.7, 21.8,31.6,21.8,31.6, 21.3,33.0,21.3,33.0, 21.1,33.6,21.1,33.6], "661"],
+      ["General Flow", [15.9,31.4,15.9,31.4, 21.0,31.2,21.0,31.2, 18.6,31.0,18.6,31.0, 18.5,31.2,18.5,31.2], "0.0174"],
+      ["MolmoMotion", [22.6,43.1,22.6,43.1, 21.8,35.1,21.8,35.1, 17.9,34.3,17.9,34.3, 21.6,38.4,21.6,38.4], "81.9"],
+      ["AMoMo", [12.3,17.5,10.1,16.4, 7.2,8.5,6.4,8.2, 11.7,16.0,10.2,15.3, 10.0,13.4,8.5,12.7], "0.338", true],
+    ],
+  };
+  const metrics = ["ADE<sub>a</sub>", "FDE<sub>a</sub>", "ADE<sub>r</sub>", "FDE<sub>r</sub>"];
+  function renderSota(set) {
+    const rows = SOTA[set];
+    let h = "<thead><tr><th>Error (cm)</th>" + groups.map(g => `<th class="g" colspan="4">${groupLabel(g)}</th>`).join("") + '<th class="g" rowspan="2" style="vertical-align:bottom">Time (s)</th></tr><tr><th>Method</th>';
+    groups.forEach(() => metrics.forEach((m, i) => h += `<th${i === 0 ? ' class="g"' : ""}>${m}</th>`));
+    h += "</tr></thead><tbody>";
+    const rank = (c) => { const v = [...new Set(rows.map(r => r[1][c]))].sort((a, b) => a - b); return v; };
+    const ranks = rows[0][1].map((_, c) => rank(c));
+    for (const [name, vals, t, ours] of rows) {
+      h += `<tr${ours ? ' class="ours"' : ""}><td>${name}</td>`;
+      vals.forEach((v, c) => {
+        const cls = [c % 4 === 0 ? "g" : "", v === ranks[c][0] ? "best" : v === ranks[c][1] ? "second" : ""].filter(Boolean).join(" ");
+        h += `<td${cls ? ` class="${cls}"` : ""}>${v.toFixed(1)}</td>`;
+      });
+      h += `<td class="g">${t}</td></tr>`;
+    }
+    $("#sota").innerHTML = h + "</tbody>";
+    document.querySelectorAll('[data-set]').forEach(b => b.setAttribute("aria-selected", String(b.dataset.set === set)));
+    $("#sota").closest("[role=tabpanel]").setAttribute("aria-labelledby", "tab-" + set);
+  }
+  document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => renderSota(b.dataset.set)));
+  renderSota("free");
+
+  /* ---------- shared helpers for the new demos ---------- */
+  const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The logo stroke animates on the main thread, so the heavy loads (hero mesh, first point clouds) wait until it has drawn.
+  const afterIntro = new Promise(res => { const s = document.querySelector(".logo .stroke"); if (REDUCE || !s) return res(); s.addEventListener("animationend", () => res(), { once: true }); requestAnimationFrame(() => setTimeout(res, 2200)); }).then(() => new Promise(r => setTimeout(r, 60)));
+  const TSTOPS = ["#4559cb", "#3e9bfe", "#18d9c8", "#4ef97d", "#a9fb39", "#e7d739", "#fe992c", "#ea4e0d", "#b71d02"].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  const turboRGB = t => {
+    t = 0.10 + 0.82 * Math.min(Math.max(t, 0), 1);
+    const x = t * (TSTOPS.length - 1), i = Math.min(Math.floor(x), TSTOPS.length - 2), f = x - i;
+    return TSTOPS[i].map((v, k) => Math.round(v * (1 - f) + TSTOPS[i + 1][k] * f));
+  };
+  const MAGMA = [[0, 0, 4], [28, 16, 68], [79, 18, 123], [129, 37, 129], [181, 54, 122], [229, 80, 100], [251, 135, 97], [254, 194, 135], [252, 253, 191]];
+  const magma = v => { const x = Math.min(Math.max(v, 0), 1) * (MAGMA.length - 1), i = Math.min(Math.floor(x), MAGMA.length - 2), f = x - i; return MAGMA[i].map((c, k) => c * (1 - f) + MAGMA[i + 1][k] * f); };
+  const b64bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  const fetchBytes = url => fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => b64bytes(t.trim()));
+  const ease = t => 1 - Math.pow(1 - t, 2);
+  const SRGB2LIN = new Float32Array(256).map((_, i) => { const s = i / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); });
+
+  /** Smooth uniform Catmull-Rom through normalized points, returned in pixels. */
+  function smoothPath(pts, w, h, n = 10) {
+    const p = pts.map(q => [q[0] * w, q[1] * h]);
+    const ext = [[2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]], ...p, [2 * p[p.length - 1][0] - p[p.length - 2][0], 2 * p[p.length - 1][1] - p[p.length - 2][1]]];
+    const out = [];
+    for (let i = 1; i < ext.length - 2; i++) {
+      const [a, b, c, d] = [ext[i - 1], ext[i], ext[i + 1], ext[i + 2]];
+      for (let k = 0; k < n; k++) {
+        const s = k / n, s2 = s * s, s3 = s2 * s;
+        out.push([0, 1].map(j => 0.5 * (2 * b[j] + (-a[j] + c[j]) * s + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * s2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * s3)));
+      }
+    }
+    out.push(p[p.length - 1]);
+    return out;
+  }
+  function drawPath2D(ctx, uv, w, h, progress, scale, alpha = 1) {
+    const c = smoothPath(uv, w, h), n = Math.max(2, Math.round((c.length - 1) * progress) + 1), lw = 4.2 * scale;
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = lw + 3 * scale;
+    ctx.beginPath(); ctx.moveTo(...c[0]); for (let i = 1; i < n; i++) ctx.lineTo(...c[i]); ctx.stroke();
+    ctx.lineWidth = lw;
+    for (let i = 0; i < n - 1; i++) { ctx.strokeStyle = `rgb(${turboRGB(i / (c.length - 1))})`; ctx.beginPath(); ctx.moveTo(...c[i]); ctx.lineTo(...c[i + 1]); ctx.stroke(); }
+    const r = 7 * scale;
+    ctx.lineWidth = 2.2 * scale; ctx.strokeStyle = "#fff";
+    ctx.fillStyle = `rgb(${turboRGB(0)})`; ctx.beginPath(); ctx.arc(c[0][0], c[0][1], r, 0, 7); ctx.fill(); ctx.stroke();
+    if (progress >= 0.999) { const e = c[c.length - 1]; ctx.fillStyle = `rgb(${turboRGB(1)})`; ctx.beginPath(); ctx.rect(e[0] - r * .8, e[1] - r * .8, r * 1.6, r * 1.6); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  /** A three.js stage that renders only when something changed and only while visible. */
+  function makeStage(canvas, { background = 0x10151c, fov = 50, is3dActive = () => true } = {}) {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: background === null });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    const scene = new THREE.Scene();
+    if (background !== null) scene.background = new THREE.Color(background);
+    const camera = new THREE.PerspectiveCamera(fov, 1, 0.01, 200);
+    const lamp = new THREE.DirectionalLight(0xffffff, 0.7); lamp.position.set(0.4, 0.8, 0.3);
+    camera.add(lamp); scene.add(camera); scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const controls = new THREE.OrbitControls(camera, canvas);
+    controls.enableDamping = true; controls.dampingFactor = 0.12; controls.screenSpacePanning = true;
+    controls.enableZoom = false;   // disarmed until the user interacts, so passing scroll never hijacks the page
+    const st = { renderer, scene, camera, controls, dirty: true, ticks: [], visible: true };
+
+    const dollyBy = scale => {
+      const off = camera.position.clone().sub(controls.target), len = off.length();
+      if (len < 1e-4) return;
+      const lo = Math.max(0.08, controls.minDistance || 0.08), hi = Math.min(40, controls.maxDistance || 40);
+      camera.position.copy(controls.target).addScaledVector(off.normalize(), Math.min(hi, Math.max(lo, len * scale)));
+      controls.update(); st.dirty = true;
+    };
+    const host = canvas.parentElement;
+    let zbox = null, zoomArmed = false;
+    if (host) {
+      zbox = document.createElement("div");
+      zbox.className = "zoom-ctl" + (host.querySelector(".pp-btn") ? "" : " bottom-corner");
+      zbox.innerHTML = '<button type="button" data-z="in" aria-label="Zoom in" title="Zoom in">+</button><button type="button" data-z="out" aria-label="Zoom out" title="Zoom out">−</button>';
+      zbox.hidden = !is3dActive();
+      zbox.addEventListener("click", e => {
+        const b = e.target.closest("button"); if (!b) return;
+        st.armZoom(true);
+        dollyBy(b.dataset.z === "in" ? 0.8 : 1.25);
+      });
+      host.appendChild(zbox);
+      host.addEventListener("pointerleave", () => st.armZoom(false));
+      host.addEventListener("mouseleave", () => st.armZoom(false));
+    }
+    st.syncZoomUI = () => {
+      const active = is3dActive();
+      if (zbox) zbox.hidden = !active;
+      if (!active) zoomArmed = false;
+    };
+    st.armZoom = on => {
+      zoomArmed = Boolean(on && is3dActive());
+      st.syncZoomUI();
+    };
+    canvas.addEventListener("pointerdown", () => { st.armZoom(true); });
+    canvas.addEventListener("wheel", e => {
+      if (!is3dActive()) return;
+      if (zoomArmed || e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        dollyBy(e.deltaY < 0 ? 0.88 : 1.14);
+      }
+    }, { passive: false });
+    addEventListener("scroll", () => { if (zoomArmed) zoomArmed = false; }, { passive: true });
+    addEventListener("keydown", e => { if (e.key === "Escape") st.armZoom(false); });
+
+    const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); st.dirty = true; };
+    new ResizeObserver(resize).observe(canvas);
+    new IntersectionObserver(es => { st.visible = es[0].isIntersecting; if (st.visible) st.dirty = true; }).observe(canvas);
+    controls.addEventListener("change", () => st.dirty = true);
+    const loop = now => {
+      if (st.visible) {
+        for (const f of st.ticks) if (f(now)) st.dirty = true;
+        if (controls.update() || st.dirty) { renderer.render(scene, camera); st.dirty = false; }
+      }
+      requestAnimationFrame(loop);
+    };
+    resize(); requestAnimationFrame(loop);
+    return st;
+  }
+
+  /** Points from the quantized base64 layout: uint16 xyz in [lo, hi], then uint8 rgb. map(x,y,z,out,i) writes three.js coords. */
+  function makePoints(meta, bytes, map, size, attenuate = true) {
+    const n = meta.n, q = new Uint16Array(bytes.buffer, bytes.byteOffset, n * 3), rgb = bytes.subarray(n * 6, n * 9);
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), lo = meta.lo, d = meta.hi.map((v, k) => (v - lo[k]) / 65535);
+    for (let i = 0; i < n; i++) {
+      map(lo[0] + q[3 * i] * d[0], lo[1] + q[3 * i + 1] * d[1], lo[2] + q[3 * i + 2] * d[2], pos, 3 * i);
+      col[3 * i] = SRGB2LIN[rgb[3 * i]]; col[3 * i + 1] = SRGB2LIN[rgb[3 * i + 1]]; col[3 * i + 2] = SRGB2LIN[rgb[3 * i + 2]];
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    return new THREE.Points(g, new THREE.PointsMaterial({ size, vertexColors: true, sizeAttenuation: attenuate }));
+  }
+
+  /** Gradient tube + contact sphere + end cube + 16 beads; grow with setGrow(group, t). */
+  function makeTrajectory(pts, r) {
+    const curve = new THREE.CatmullRomCurve3(pts, false, "centripetal"), seg = 160, radial = 10;
+    const tube = new THREE.TubeGeometry(curve, seg, r, radial, false);
+    const cols = new Float32Array(tube.attributes.position.count * 3), tmp = new THREE.Color();
+    for (let i = 0; i <= seg; i++) { const c = turboRGB(i / seg); tmp.setRGB(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear(); for (let j = 0; j <= radial; j++) tmp.toArray(cols, 3 * (i * (radial + 1) + j)); }
+    tube.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+    const mat = () => new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
+    const solid = c => { const m = new THREE.MeshLambertMaterial({ transparent: true }); m.color.setRGB(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear(); return m; };
+    const mesh = new THREE.Mesh(tube, mat());
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r * 2.6, 20, 14), solid(turboRGB(0))); s.position.copy(pts[0]);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(r * 4, r * 4, r * 4), solid(turboRGB(1))); e.position.copy(pts[pts.length - 1]);
+    const beads = new THREE.Group();
+    pts.forEach((p, i) => { const b = new THREE.Mesh(new THREE.SphereGeometry(r * 1.45, 12, 8), solid(turboRGB(i / (pts.length - 1)))); b.position.copy(p); beads.add(b); });
+    const g = new THREE.Group(); g.add(mesh, s, e, beads);
+    g.userData = { mesh, end: e, beads, seg, per: radial * 6, box: new THREE.Box3().setFromPoints(pts) };
+    return g;
+  }
+  function setGrow(g, t) {
+    const u = g.userData;
+    u.mesh.geometry.setDrawRange(0, Math.round(u.seg * t) * u.per);
+    u.end.visible = t >= 0.999;
+    u.beads.children.forEach((b, i, a) => b.visible = i / (a.length - 1) <= t + 1e-6);
+  }
+  function setOpacity(g, a) { g.traverse(o => { if (o.material) { o.material.opacity = a; o.material.depthWrite = a > 0.99; } }); }
+  function disposeTree(o) { o.traverse(x => { x.geometry && x.geometry.dispose(); x.material && x.material.dispose(); }); }
+
+  /* ---------- shared: play/pause and a pausable clock ---------- */
+  const PLAY_SVG = '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg>';
+  const PAUSE_SVG = '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>';
+  const setPP = (btn, paused) => { btn.innerHTML = paused ? PLAY_SVG : PAUSE_SVG; btn.setAttribute("aria-label", paused ? "Play" : "Pause"); };
+  const clamp01 = x => Math.min(Math.max(x, 0), 1);
+  const HOLD = 1500;   // every animation holds its last frame this long, then plays again
+  /** Milliseconds that advance only while running and not paused. */
+  function makeClock() {
+    let t = 0, last = null;
+    return { paused: REDUCE, get t() { return t; }, tick(now, running = true) { if (running && last !== null && !this.paused) t += Math.min(now - last, 100); last = running ? now : null; return t; } };
+  }
+
+  /* ---------- hero: 3D apartment ---------- */
+  (function hero3d() {
+    const box = $("#h3d"), pp = $("#h3d-pp"), rlay = $("#h3d-render"), rvid = $("#h3d-rvid");
+    const clock = makeClock();
+    let mode = "render", rwait = 0;
+    function playRendered() {
+      rvid.play().catch(error => {
+        if (error.name === "NotAllowedError" && mode === "render" && rvid.paused) setPaused(true);
+      });
+    }
+    function setPaused(paused) {
+      clock.paused = paused;
+      setPP(pp, paused);
+      clearTimeout(rwait);
+      if (mode !== "render") return;
+      if (paused) rvid.pause();
+      else {
+        if (rvid.ended) rvid.currentTime = 0;
+        playRendered();
+      }
+    }
+    // Take over from the opening video's autoplay before changing sources.
+    rvid.autoplay = false;
+    setPaused(clock.paused);
+    pp.hidden = false;
+    pp.addEventListener("click", () => setPaused(!clock.paused));
+
+    if (!window.THREE || !THREE.OrbitControls) return;
+    let st;
+    try { st = makeStage($("#h3d-canvas"), { background: 0xe3e9ef, fov: 40, is3dActive: () => mode === "cloud" }); } catch { return; }   // daylight grey behind the open windows and roof
+    const { camera, controls, scene } = st;
+    const W = (x, y, z, out, i) => { out[i] = x; out[i + 1] = z; out[i + 2] = -y; };   // world z-up -> three y-up
+    const V = p => new THREE.Vector3(p[0], p[2], -p[1]);
+    const HOME = { pos: new THREE.Vector3(3.2, 6.3, 7.4), target: new THREE.Vector3(-0.1, 0.55, -0.25) };
+    camera.position.copy(HOME.pos); controls.target.copy(HOME.target);
+    controls.minPolarAngle = 0.2; controls.maxPolarAngle = 1.38; controls.minAzimuthAngle = -1.25; controls.maxAzimuthAngle = 1.25;
+    controls.minDistance = 0.6; controls.maxDistance = 16; controls.update();
+    let paths = [], fly = null, sel = null, cyc = null;
+    // The rendered images were taken by real cameras (assets/hero/render/cams.json). While a render is on screen the 3D view
+    // sits at that camera with that lens, so dragging it into the 3D scene starts from the same picture.
+    let RC = null, rcam = null;
+    const LIM = { minPolarAngle: 0.2, maxPolarAngle: 1.38, minAzimuthAngle: -1.25, maxAzimuthAngle: 1.25, minDistance: 0.6 };
+    const FREE = { minPolarAngle: 0.01, maxPolarAngle: Math.PI - 0.01, minAzimuthAngle: -Infinity, maxAzimuthAngle: Infinity, minDistance: 0.05 };
+    const baseProj = THREE.PerspectiveCamera.prototype.updateProjectionMatrix;
+    camera.updateProjectionMatrix = function () {
+      const cv = st.renderer.domElement, Wc = cv.clientWidth, Hc = cv.clientHeight;
+      if (!rcam || !Wc || !Hc) return baseProj.call(this);
+      const w = Math.min(Wc, Hc * rcam.aspect), h = w / rcam.aspect, ox = (Wc - w) / 2, oy = (Hc - h) / 2, k = rcam.k, n = this.near, f = this.far;   // object-fit: contain
+      const a = 2 * w * k[0] / Wc, b = 2 * h * k[1] / Hc, cx = 1 - 2 * (ox + w * k[2]) / Wc, cy = 2 * (oy + h * k[3]) / Hc - 1;
+      this.projectionMatrix.set(a, 0, cx, 0, 0, b, cy, 0, 0, 0, -(f + n) / (f - n), -2 * f * n / (f - n), 0, 0, -1, 0);
+      this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
+    };
+    function useRender(key, focus) {   // put the 3D camera where the render on screen was taken
+      const c = RC && RC[key]; if (!c) return;
+      const m = c.c2w, pos = new THREE.Vector3(m[0][3], m[2][3], -m[1][3]), fwd = new THREE.Vector3(m[0][2], m[2][2], -m[1][2]).normalize();
+      const d = Math.max(0.5, focus.clone().sub(pos).dot(fwd));   // orbit about the point of interest's depth on the optical axis
+      fly = null; rcam = { k: c.k, aspect: 16 / 9 }; Object.assign(controls, FREE);
+      camera.position.copy(pos); controls.target.copy(pos).addScaledVector(fwd, d);
+      const damp = controls.enableDamping; controls.enableDamping = false;
+      camera.updateProjectionMatrix(); controls.update(); controls.enableDamping = damp; st.dirty = true;
+    }
+    function freeCamera() {   // back to the page's own camera before flying somewhere new
+      if (!rcam) return;
+      rcam = null; Object.assign(controls, LIM); camera.updateProjectionMatrix(); st.dirty = true;
+    }
+    const M16 = new Array(16);
+    function setPart(p, s) {   // move the part this forecast acts on to its pose at s in [0, 1]
+      if (!p.obj) return;
+      const F = p.part.frames, x = clamp01(s) * (F.length - 1), i = Math.min(Math.floor(x), F.length - 2), f = x - i;
+      for (let k = 0; k < 16; k++) M16[k] = F[i][k] * (1 - f) + F[i + 1][k] * f;
+      p.obj.matrix.fromArray(M16); p.obj.matrixWorldNeedsUpdate = true; st.dirty = true;
+    }
+    const chips = $("#h3d-chips");
+    function flyTo(pos, target, dur = 1100) { fly = { t0: performance.now(), dur: REDUCE ? 1 : dur, p0: camera.position.clone(), t0v: controls.target.clone(), p1: pos, t1: target }; }
+    // rendered mode: "All" shows the rendered apartment with every forecast; one instruction plays its rendered clip
+    // it opens on the rendered view; dragging it turns it into the interactive 3D scene (the switch top-right still works both ways)
+    box.classList.add("rendered");
+    const idle = () => sel === null || sel < 0;
+    function showRender(restart = true) {
+      rlay.hidden = mode !== "render";
+      clearTimeout(rwait);
+      if (mode !== "render") { rvid.pause(); return; }
+      const id = idle() ? "overview" : paths[sel].id;
+      useRender(id, idle() ? HOME.target : V(paths[sel].points[0]));
+      rvid.loop = idle();
+      rvid.setAttribute("aria-label", idle() ? "Rendered apartment overview" : paths[sel].instruction);
+      const version = ["overview", "08_mug"].includes(id) ? "mughandle" : ["01_drawer", "02_cabinet", "03_fridge"].includes(id) ? "storage2" : "1440p";
+      const src = `assets/hero/render/${id}.mp4?v=${version}`;
+      if (rvid.getAttribute("src") !== src) {
+        rvid.poster = `assets/hero/render/${id}.jpg?v=${version}`;
+        rvid.src = src;
+      } else if (restart) {
+        rvid.currentTime = 0;
+      }
+      if (!clock.paused) playRendered();
+    }
+    rvid.addEventListener("ended", () => {
+      clearTimeout(rwait);
+      rwait = setTimeout(() => { if (!clock.paused && mode === "render" && !idle()) { rvid.currentTime = 0; playRendered(); } }, HOLD);
+    });
+    function setMode(m) {
+      if (m === mode) return;
+      mode = m;
+      $("#h3d-mode").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === m)));
+      box.classList.toggle("rendered", m === "render");
+      st.armZoom(m === "cloud");
+      if (m === "cloud" && cyc) { cyc.t0 = clock.t; cyc.lastE = -1; }   // replay the 3D animation from its start
+      showRender();
+    }
+    $("#h3d-mode").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setMode(b.dataset.mode); });
+    let dragging = false;
+    st.renderer.domElement.addEventListener("pointerdown", () => { dragging = true; });
+    addEventListener("pointerup", () => { dragging = false; });
+    addEventListener("pointercancel", () => { dragging = false; });
+    controls.addEventListener("change", () => { if (dragging && mode === "render" && paths.length) setMode("cloud"); });
+    function choose(i, restart = true) {
+      sel = i;
+      chips.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.i === i)));
+      paths.forEach((p, j) => { setOpacity(p.g, i < 0 || i === j ? 1 : 0.16); setPart(p, 0); setGrow(p.g, 0); });
+      if (restart && clock.paused && !REDUCE) { clock.paused = false; setPP(pp, false); }   // picking an instruction plays it
+      cyc = { t0: clock.t, i, lastE: -1 };
+      if (mode === "cloud") freeCamera();
+      if (i < 0) {
+        $("#h3d-instr").textContent = "Drag to look around, or pick an instruction.";
+        flyTo(HOME.pos.clone(), HOME.target.clone());
+        showRender(restart);
+        return;
+      }
+      const p = paths[i], c = p.g.userData.box.getCenter(new THREE.Vector3()), size = p.g.userData.box.getSize(new THREE.Vector3()).length();
+      $("#h3d-instr").textContent = "“" + p.instruction + "”";
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      dir.y = Math.max(dir.y, 0.45); dir.normalize();
+      // stay inside the walls when below their top (the room has no ceiling, so above it any view is clear)
+      let dist = Math.max(0.8, size * 3.2), pos;   // short paths (faucet, kettle) get a closer view
+      for (;;) {
+        pos = c.clone().add(dir.clone().multiplyScalar(dist));
+        const inside = pos.x > -3.95 && pos.x < 3.95 && pos.z > -3.0 && pos.z < 2.9;
+        if (inside || pos.y > 3.0 || dist <= 1.0) break;
+        dist -= 0.05;
+      }
+      flyTo(pos, c);
+      showRender();
+    }
+    // Each single action draws its trajectory, moves the selected part, and holds the open pose.
+    st.ticks.push(now => {
+      clock.tick(now, st.visible && mode === "cloud");
+      let busy = false;
+      if (fly) {
+        const t = Math.min((now - fly.t0) / fly.dur, 1), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        camera.position.lerpVectors(fly.p0, fly.p1, k); controls.target.lerpVectors(fly.t0v, fly.t1, k);
+        if (t >= 1) fly = null; busy = true;
+      }
+      if (cyc && paths.length) {
+        const one = cyc.i >= 0 ? paths[cyc.i] : null;
+        let e = REDUCE ? Infinity : clock.t - cyc.t0;
+        if (one) {
+          const total = 1100 + (one.obj ? 1800 : 0);
+          if (e > total + HOLD && !REDUCE) { cyc.t0 = clock.t; e = 0; }
+          if (e !== cyc.lastE && (cyc.lastE <= total || e < cyc.lastE)) {
+            setGrow(one.g, ease(clamp01(e / 1100)));
+            setPart(one, ease(clamp01((e - 1100) / 1800)));
+            busy = true;
+          }
+        } else if (e !== cyc.lastE) {
+          // Match the rendered overview's 24 fps, five-frame stagger and 150-frame loop.
+          const frame = REDUCE ? 125 : (e * 24 / 1000) % 150;
+          const reset = clamp01((frame - 132) / 16);
+          const hold = 1 - reset * reset * (3 - 2 * reset);
+          paths.forEach((p, j) => {
+            const local = frame - 5 * j;
+            const t = clamp01((local - 22) / 43);
+            setGrow(p.g, clamp01(local / 22) * hold);
+            setPart(p, t * t * t * (t * (6 * t - 15) + 10) * hold);
+          });
+          busy = true;
+        }
+        cyc.lastE = e;
+      }
+      return busy;
+    });
+    // click a trajectory to select it (ignore drags)
+    const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+    st.renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+    st.renderer.domElement.addEventListener("pointerup", e => {
+      if (mode === "render" || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+      const r = e.target.getBoundingClientRect();
+      ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const hits = ray.intersectObjects(paths.map(p => p.g), true);
+      if (hits.length) { let o = hits[0].object; while (o.parent && !paths.some(p => p.g === o)) o = o.parent; const i = paths.findIndex(p => p.g === o); if (i >= 0) choose(i === sel ? -1 : i); }
+    });
+    // The apartment as a mesh with Cycles-baked lighting (assets/hero/mesh, built by supp_hero_mesh_20261124). Every file
+    // is text (base64) so the packaged page also loads it from disk. The movable parts are separate meshes that take the
+    // per-frame matrices of apartment.json, which are already in three.js coordinates.
+    const fetchText = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    const MESH = "assets/hero/mesh/", MV = "?v=mesh1";
+    function loadChunk(c) {
+      return Promise.all([fetchBytes(`${MESH}mesh_${c.tex}.txt${MV}`), fetchText(`${MESH}lm_${c.tex}.txt${MV}`).then(b64 => new Promise((res, rej) => {
+        const im = new Image(); im.src = "data:image/jpeg;base64," + b64.trim(); im.decode().then(() => res(im), rej);
+      }))]);
+    }
+    function addMesh(mm, c, bytes, im, partGroup) {
+      const lo = mm.lo, d = mm.hi.map((v, k) => (v - lo[k]) / 65535), buf = bytes.buffer, base = bytes.byteOffset;
+      const tex = new THREE.Texture(im); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = Math.min(8, st.renderer.capabilities.getMaxAnisotropy()); tex.needsUpdate = true;
+      const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+      for (const e of c.entries) {
+        const q = new Uint16Array(buf, base + e.offset, e.v * 3), uq = new Uint16Array(buf, base + e.offset + e.v * 6, e.v * 2), idx = new Uint32Array(buf, base + e.iofs, e.i);
+        const pos = new Float32Array(e.v * 3), uv = new Float32Array(e.v * 2);
+        for (let k = 0; k < e.v; k++) {
+          W(lo[0] + q[3 * k] * d[0], lo[1] + q[3 * k + 1] * d[1], lo[2] + q[3 * k + 2] * d[2], pos, 3 * k);
+          uv[2 * k] = uq[2 * k] / 65535; uv[2 * k + 1] = uq[2 * k + 1] / 65535;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        const m = new THREE.Mesh(g, mat);
+        (e.part ? partGroup(e.part) : scene).add(m);
+      }
+      st.dirty = true;
+    }
+    const begin = () => Promise.all([fetch("assets/hero/apartment.json?v=mughandle").then(r => r.json()), fetch(`${MESH}mesh.json${MV}`).then(r => r.json()), fetch("assets/hero/render/cams.json", { cache: "no-cache" }).then(r => r.json()).catch(() => null)]).then(([meta, mm, cams]) => {
+      RC = cams;
+      const groups = {};
+      const partGroup = id => { if (!groups[id]) { const g = groups[id] = new THREE.Group(); g.matrixAutoUpdate = false; scene.add(g); } return groups[id]; };
+      // static chunks first so the room appears as soon as it can; the parts chunk carries the movable objects
+      // one chunk per task, so scrolling stays smooth while the room builds
+      const loads = mm.chunks.map(loadChunk), tick = () => new Promise(r => setTimeout(r, 0));
+      return mm.chunks.reduce((q, c, k) => q.then(() => loads[k]).then(([bytes, im]) => addMesh(mm, c, bytes, im, partGroup)).then(tick), Promise.resolve()).then(() => {
+      paths = meta.paths.map(p => {
+        const pv = p.points.map(V), len = pv.reduce((a, q, i) => i ? a + q.distanceTo(pv[i - 1]) : 0, 0);
+        const g = makeTrajectory(pv, Math.min(0.012, Math.max(0.004, len * 0.03))); setGrow(g, 0); scene.add(g);
+        return { ...p, g, obj: groups[p.id] || null };
+      });
+      const all = document.createElement("button"); all.type = "button"; all.className = "chip3d"; all.dataset.i = "-1"; all.textContent = "All";
+      chips.appendChild(all);
+      paths.forEach((p, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip3d"; b.dataset.i = String(i); b.textContent = p.name; b.title = p.instruction; chips.appendChild(b); });
+      chips.addEventListener("click", e => { const b = e.target.closest("button"); if (b) choose(+b.dataset.i); });
+      choose(-1, false);
+      $("#h3d-mode").hidden = false;
+      });
+    }).catch(() => { $("#h3d-chips").hidden = true; });
+    // the scene is ~30 MB: let the page and the opening video load first
+    Promise.all([afterIntro, new Promise(r => document.readyState === "complete" ? r() : addEventListener("load", r, { once: true }))]).then(begin);
+  })();
+
+  /* ---------- robustness sweeps ---------- */
+  (function robust() {
+    const v = $("#rb-video"), pp = $("#rb-pp"), speed = $("#rb-speed"), FPS = 24;
+    let paused = REDUCE, seen = false, seg = "A", T = null;
+    const go = () => { if (!paused && seen) v.play().catch(() => {}); };
+    const show = t => { if (!T || !T[seg]) return; const a = T[seg], i = Math.min(a.length - 1, Math.max(0, Math.round(t * FPS))); speed.textContent = `forecast ${a[i].toFixed(2)} s`; };
+    if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
+      const f = (now, md) => { show(md.mediaTime); v.requestVideoFrameCallback(f); };
+      v.requestVideoFrameCallback(f);
+    } else v.addEventListener("timeupdate", () => show(v.currentTime));
+    v.addEventListener("seeked", () => show(v.currentTime));
+    fetch("assets/robust/timing.json").then(r => r.json()).then(j => { T = j; show(v.currentTime); }).catch(() => { speed.hidden = true; });
+    $("#rb-tabs").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      $("#rb-tabs").querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+      seg = b.dataset.seg;
+      v.src = `assets/robust/sweep_${seg}.mp4`; v.poster = `assets/robust/sweep_${seg}.jpg`;
+      v.load(); show(0); go();
+    });
+    pp.addEventListener("click", () => { paused = !paused; setPP(pp, paused); if (paused) v.pause(); else go(); });
+    new IntersectionObserver(es => { seen = es[0].isIntersecting; if (seen) go(); else v.pause(); }, { threshold: 0.35 }).observe(v);
+    setPP(pp, paused);
+  })();
+
+  /* ---------- one image, many instructions ---------- */
+  (function ask() {
+    const c2 = $("#ask-2d"), ctx = c2.getContext("2d"), msg = $("#ask-msg"), rail = $("#ask-layers"), pp = $("#ask-pp");
+    let scenes = [], S = null, I = 0, layer = "forecast", block = 0, wp = 0, grow2d = 1;
+    // the left panel cycles Forecast -> Future attention -> Waypoint heatmaps on its own until someone picks a layer
+    let auto = !REDUCE, blockManual = false, wpManual = false, phase0 = 0, onscreen = false;
+    const clock = makeClock(), ORDER = ["forecast", "attention", "heat"], DUR = { forecast: 4000, attention: 4800, heat: 5600 };
+    const imgCache = new Map(), mapCache = new Map(), cloudCache = new Map();
+    let st = null, cloudObj = null, trajObj = null, home = null;
+    const V = p => new THREE.Vector3(p[0], -p[1], -p[2]);
+    const C = (x, y, z, out, i) => { out[i] = x; out[i + 1] = -y; out[i + 2] = -z; };
+    if (window.THREE && THREE.OrbitControls) {
+      try { st = makeStage($("#ask-3d")); if (st) { st.controls.minDistance = 0.2; st.controls.maxDistance = 8; } } catch (e) { st = null; }
+    }
+    if (!st) msg.textContent = "The 3D view is unavailable in this browser.";
+    const fit = () => {
+      const r = window.devicePixelRatio || 1, w = c2.clientWidth, h = c2.clientHeight;
+      if (w && h && (c2.width !== Math.round(w * r) || c2.height !== Math.round(h * r))) { c2.width = Math.round(w * r); c2.height = Math.round(h * r); draw(); }
+    };
+    new ResizeObserver(fit).observe(c2);
+    new IntersectionObserver(es => { onscreen = es[0].isIntersecting; }).observe($("#ask"));
+
+    function maps(item) {
+      if (!mapCache.has(item)) {
+        const src = b64bytes(item.src), heat = b64bytes(item.heat);
+        const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+        const [gh, gw] = item.src_hw, srcCanvases = [0, 1, 2].map(b => {
+          const c = mk(gw, gh), d = c.getContext("2d").createImageData(gw, gh);
+          for (let i = 0; i < gw * gh; i++) { const v = src[b * gw * gh + i] / 255, col = magma(v); d.data.set([col[0], col[1], col[2], 255 * Math.min(1, Math.pow(v, 1.3) * 1.2)], 4 * i); }
+          c.getContext("2d").putImageData(d, 0, 0); return c;
+        });
+        const [th, tw] = item.heat_hw, heatCanvases = Array.from({ length: 16 }, (_, k) => {
+          const c = mk(tw, th), d = c.getContext("2d").createImageData(tw, th), col = turboRGB(k / 15);
+          for (let i = 0; i < tw * th; i++) { const v = heat[k * tw * th + i] / 255; d.data.set([col[0], col[1], col[2], 255 * Math.min(1, Math.pow(v, 0.8) * 1.15)], 4 * i); }
+          c.getContext("2d").putImageData(d, 0, 0); return c;
+        });
+        mapCache.set(item, { srcCanvases, heatCanvases });
+      }
+      return mapCache.get(item);
+    }
+
+    function draw() {
+      if (!S) return;
+      const img = imgCache.get(S.id), w = c2.width, h = c2.height, item = S.items[I], scale = w / 960 * 1.25;
+      ctx.clearRect(0, 0, w, h);
+      if (!img || !img.complete) return;
+      ctx.drawImage(img, 0, 0, w, h);
+      const tag = $("#ask-tag2d");
+      if (layer === "forecast") { tag.textContent = "Image + forecast"; drawPath2D(ctx, item.uv, w, h, grow2d, scale); return; }
+      ctx.fillStyle = "rgba(8,10,14,.55)"; ctx.fillRect(0, 0, w, h);
+      const m = maps(item);
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      if (layer === "attention") {
+        tag.textContent = `Future attention · block ${[10, 20, 30][block]}`;
+        const [gh, gw] = item.src_hw, cell = w / gw / item.src_cover[1];
+        if ("filter" in ctx) ctx.filter = `blur(${Math.round(cell * 0.45)}px)`;
+        ctx.globalAlpha = 0.92;
+        ctx.drawImage(m.srcCanvases[block], 0, 0, w / item.src_cover[1], h / item.src_cover[0]);
+        ctx.restore();
+        drawPath2D(ctx, item.uv, w, h, 1, scale * 0.75, 0.55);
+      } else {
+        tag.textContent = `Waypoint ${wp + 1} of 16`;
+        if ("filter" in ctx) ctx.filter = `blur(${Math.round(w / 300)}px)`;
+        ctx.globalAlpha = 0.95; ctx.drawImage(m.heatCanvases[wp], 0, 0, w, h);
+        ctx.restore();
+        drawPath2D(ctx, item.uv, w, h, wp / 15, scale * 0.75, 0.85);
+      }
+    }
+
+    function railUI() {
+      rail.querySelectorAll(".rail-item").forEach(it => it.classList.toggle("on", it.dataset.layer === layer));
+      rail.querySelectorAll("[data-b]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.b === block)));
+      $("#ask-wp").value = wp; $("#ask-wpn").textContent = `Waypoint ${wp + 1} / 16`;
+      rail.querySelectorAll(".rail-prog").forEach(x => x.style.width = "0");
+    }
+    function setLayer(l) { layer = l; phase0 = clock.t; wp = 0; if (!blockManual) block = 0; if (l === "forecast") grow2d = 0; railUI(); draw(); }
+    function play() { if (clock.paused && !REDUCE) { clock.paused = false; setPP(pp, false); } }
+    pp.addEventListener("click", () => {
+      clock.paused = !clock.paused; setPP(pp, clock.paused);
+      if (!clock.paused) { auto = true; blockManual = wpManual = false; }   // play resumes the automatic tour
+    });
+    rail.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.b !== undefined) { block = +b.dataset.b; blockManual = true; auto = false; railUI(); draw(); return; }
+      const it = b.closest(".rail-item"); if (!it) return;
+      auto = false; blockManual = wpManual = false; play(); setLayer(it.dataset.layer);
+    });
+    $("#ask-wp").addEventListener("input", e => { wp = +e.target.value; wpManual = true; auto = false; railUI(); draw(); });
+
+    const tick = now => {
+      clock.tick(now, onscreen);
+      if (S) {
+        let e = REDUCE ? 1e9 : clock.t - phase0, changed = false;
+        if (!REDUCE && e >= DUR[layer]) {   // end of a phase: next layer on the tour, otherwise replay this one
+          phase0 = clock.t; e = 0; changed = true;
+          if (auto) layer = ORDER[(ORDER.indexOf(layer) + 1) % ORDER.length];
+          if (!blockManual) block = 0;
+          if (!wpManual) wp = 0;
+          railUI();
+        }
+        if (layer === "forecast") {
+          const g = ease(clamp01(e / 1000));
+          if (g !== grow2d) { grow2d = g; changed = true; if (trajObj && st) { setGrow(trajObj, g); st.dirty = true; } }
+        } else if (layer === "attention" && !blockManual) {
+          const b = Math.min(2, Math.floor(e / 1600)); if (b !== block) { block = b; railUI(); changed = true; }
+        } else if (layer === "heat" && !wpManual) {
+          const k = Math.min(15, Math.floor(e / 280)); if (k !== wp) { wp = k; railUI(); changed = true; }
+        }
+        const bar = rail.querySelector(".rail-item.on .rail-prog");
+        if (bar) bar.style.width = auto && !REDUCE ? `${(100 * clamp01(e / DUR[layer])).toFixed(1)}%` : "0";
+        if (changed) draw();
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    function frameHome() {
+      const all = new THREE.Box3();
+      S.items.forEach(it => it.xyz.forEach(p => all.expandByPoint(V(p))));
+      const c = S.camera, cam = st.camera;
+      cam.fov = 2 * Math.atan(c.h / 2 / c.fy) * 180 / Math.PI * 1.08; cam.updateProjectionMatrix();
+      const target = all.getCenter(new THREE.Vector3());
+      const d = Math.max(0.4, target.length()), az = 0.32, el = 0.22;
+      const back = target.clone().negate().normalize();
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), back).normalize();
+      const up = new THREE.Vector3().crossVectors(back, right).normalize();
+      const dir = back.multiplyScalar(Math.cos(az) * Math.cos(el)).addScaledVector(right, Math.sin(az) * Math.cos(el)).addScaledVector(up, Math.sin(el));
+      home = { pos: target.clone().addScaledVector(dir, d * 0.88), target };
+      cam.position.copy(home.pos); st.controls.target.copy(target); st.controls.update(); st.dirty = true;
+    }
+    function selectItem(i) {
+      I = i;
+      $("#ask-instrs").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.i === i)));
+      if (st) {
+        if (trajObj) { st.scene.remove(trajObj); disposeTree(trajObj); }
+        const it = S.items[i], zs = it.xyz.map(p => p[2]).sort((a, b) => a - b);
+        trajObj = makeTrajectory(it.xyz.map(V), Math.max(zs[8] * 0.0045, 0.0025)); setGrow(trajObj, REDUCE ? 1 : 0); st.scene.add(trajObj); st.dirty = true;
+      }
+      play();
+      setLayer(auto ? "forecast" : layer);   // a new instruction starts by drawing its forecast
+      if (layer !== "forecast" && trajObj) setGrow(trajObj, 1);
+    }
+    async function selectScene(s) {
+      S = s;
+      $("#ask-scenes").querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.id === s.id)));
+      const ar = `${s.image_hw[1]} / ${s.image_hw[0]}`;
+      $("#ask-2d-pane").style.aspectRatio = ar; $("#ask-3d-pane").style.aspectRatio = ar;
+      const box = $("#ask-instrs"); box.innerHTML = "";
+      s.items.forEach((it, i) => { const b = document.createElement("button"); b.type = "button"; b.className = "ichip"; b.dataset.i = String(i); b.textContent = it.instruction; box.appendChild(b); });
+      if (!imgCache.has(s.id)) { const im = new Image(); im.onload = () => { if (S === s) draw(); }; im.src = s.image; imgCache.set(s.id, im); }
+      if (st) {
+        msg.hidden = false; msg.textContent = "Loading point cloud…";
+        try {
+          if (!cloudCache.has(s.id)) cloudCache.set(s.id, afterIntro.then(() => fetchBytes(`assets/ask/${s.id}.txt`)));
+          const bytes = await cloudCache.get(s.id);
+          if (S !== s) return;
+          if (cloudObj) { st.scene.remove(cloudObj); disposeTree(cloudObj); }
+          const zs = s.items.flatMap(it => it.xyz.map(p => p[2])).sort((a, b) => a - b);
+          cloudObj = makePoints(s, bytes, C, zs[zs.length >> 1] / s.camera.fy * s.camera.stride * 2.65);
+          st.scene.add(cloudObj); frameHome(); msg.hidden = true;
+        } catch (e) { msg.textContent = "The point cloud could not be loaded."; }
+      }
+      selectItem(0);
+    }
+    $("#ask-instrs").addEventListener("click", e => { const b = e.target.closest("button"); if (b) selectItem(+b.dataset.i); });
+    $("#ask-scenes").addEventListener("click", e => { const b = e.target.closest("button"); if (b) selectScene(scenes.find(s => s.id === b.dataset.id)); });
+    setPP(pp, clock.paused);
+    afterIntro.then(() => fetch("assets/ask/scenes.json")).then(r => r.json()).then(list => {
+      const rank = ["droid", "D22", "D26", "libero", "island", "counter", "molmo", "M13", "molmo2"];
+      scenes = [...list].sort((a, b) => (rank.indexOf(a.id) + 1 || 99) - (rank.indexOf(b.id) + 1 || 99));
+      scenes.forEach(s => { const b = document.createElement("button"); b.type = "button"; b.className = "tab"; b.setAttribute("role", "tab"); b.dataset.id = s.id; b.textContent = s.title; $("#ask-scenes").appendChild(b); });
+      fit(); selectScene(scenes[0]);
+    }).catch(() => { msg.textContent = "The examples could not be loaded."; });
+  })();
+
+
+  /* ---------- gallery: AMoMo vs AFUN vs 3D-HAMSTER ---------- */
+  // One view: the test image with every forecast drawn on it. Dragging it turns it into the 3D scene, which starts from
+  // the image's own camera (same intrinsics, same letterbox), so the image and the point cloud line up at the switch.
+  (function gallery() {
+    const M = [["gt", "Ground truth", "#3cc47c"], ["ours", "AMoMo", "#3d7bf2"], ["afun", "AFUN", "#f2a33a"], ["hamster", "3D-HAMSTER", "#e0569b"]];
+    const DRAW = ["afun", "hamster", "gt", "ours"], COLOR = Object.fromEntries(M.map(m => [m[0], m[2]]));
+    const FEATURED = new Set(["g08", "g09", "g01", "g05", "g00", "g11", "g29", "g33", "g31", "g14", "g15", "g20"]);
+    const ROBOT_DS = new Set(["DROID", "RoboMIND", "RoboMIND2", "AgiBot", "RH20T", "VITRA"]);
+    const FILTERS = [
+      ["featured", "Featured", c => FEATURED.has(c.id)],
+      ["robot", "Real Robot", c => ROBOT_DS.has(c.dataset)],
+      ["scans", "Real Home Scans", c => c.dataset === "SceneFun3D"],
+      ["sim", "Simulation", c => ["MolmoSpaces", "InternData-M1", "CALVIN"].includes(c.dataset)],
+      ["all", "All Cases", () => true],
+    ];
+    const pane = $("#gal-pane"), c2 = $("#gal-2d"), ctx = c2.getContext("2d"), msg = $("#gal-msg"), modeSeg = $("#gal-mode");
+    const hidden = new Set(), imgCache = new Map(), cloudCache = new Map();
+    let cases = [], G = null, st = null, cloudObj = null, trajs = null, home = null, fly = null, in3d = false, user = false, curFilter = "featured";
+    const V = p => new THREE.Vector3(p[0], -p[1], -p[2]);
+    const C = (x, y, z, out, i) => { out[i] = x; out[i + 1] = -y; out[i + 2] = -z; };
+    if (window.THREE && THREE.OrbitControls) { try { st = makeStage($("#gal-3d"), { is3dActive: () => in3d }); } catch (e) { st = null; } }
+    if (!st) msg.textContent = "The 3D view is unavailable in this browser.";
+    // the view covers the image plus wherever AMoMo's (and the ground truth's) path leaves it, so off-frame endpoints show
+    const extent = g => {
+      let u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+      for (const m of ["ours", "gt"]) for (const p of g.curves[m]) {
+        if (p[2] <= 0.05) continue;
+        const u = p[0] / p[2] * g.k[0] + g.k[2], v = p[1] / p[2] * g.k[1] + g.k[3];
+        u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+      }
+      const pad = 0.05, lim = 0.6;
+      return { u0: u0 < 0 ? Math.max(-lim, u0 - pad) : 0, u1: u1 > 1 ? Math.min(1 + lim, u1 + pad) : 1, v0: v0 < 0 ? Math.max(-lim, v0 - pad) : 0, v1: v1 > 1 ? Math.min(1 + lim, v1 + pad) : 1 };
+    };
+    const letterbox = (W, H) => {
+      const [ih, iw] = G.image_hw, e = G.ext || (G.ext = extent(G)), ew = iw * (e.u1 - e.u0), eh = ih * (e.v1 - e.v0), f = Math.min(W / ew, H / eh);
+      return { w: iw * f, h: ih * f, ox: (W - ew * f) / 2 - e.u0 * iw * f, oy: (H - eh * f) / 2 - e.v0 * ih * f };
+    };
+    if (st) {
+      const cam = st.camera, base = THREE.PerspectiveCamera.prototype.updateProjectionMatrix;
+      cam.updateProjectionMatrix = function () {   // pinhole of the test image, placed where the 2D view draws it
+        const cv = st.renderer.domElement, W = cv.clientWidth, H = cv.clientHeight;
+        if (!G || !W || !H) return base.call(this);
+        const { w, h, ox, oy } = letterbox(W, H), k = G.k, n = this.near, f = this.far;
+        const a = 2 * w * k[0] / W, b = 2 * h * k[1] / H, cx = 1 - 2 * (ox + w * k[2]) / W, cy = 2 * (oy + h * k[3]) / H - 1;
+        this.projectionMatrix.set(a, 0, cx, 0, 0, b, cy, 0, 0, 0, -(f + n) / (f - n), -2 * f * n / (f - n), 0, 0, -1, 0);
+        this.projectionMatrixInverse.copy(this.projectionMatrix).invert();
+        this.fov = 2 * Math.atan(1 / b) * 180 / Math.PI;
+      };
+      // a single view has nothing behind it: turn slowly and not far from where the camera stood
+      Object.assign(st.controls, { rotateSpeed: 0.4, minAzimuthAngle: -0.9, maxAzimuthAngle: 0.9, minPolarAngle: Math.PI / 2 - 0.8, maxPolarAngle: Math.PI / 2 + 0.6, minDistance: 0.15, maxDistance: 8 });
+      st.renderer.domElement.addEventListener("pointerdown", () => { user = true; fly = null; st.controls.enableDamping = true; });
+      addEventListener("pointerup", () => { user = false; });
+      addEventListener("pointercancel", () => { user = false; });
+      st.controls.addEventListener("change", () => { if (user && !in3d) set3d(true); });
+      st.ticks.push(now => {
+        if (!fly) return false;
+        const t = Math.min((now - fly.t0) / 650, 1), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        st.camera.position.lerpVectors(fly.p0, fly.p1, k); st.controls.target.lerpVectors(fly.q0, fly.q1, k);
+        if (t >= 1) { const to3d = fly.to3d; fly = null; st.controls.enableDamping = true; if (!to3d) set3d(false); }
+        return true;
+      });
+    }
+    function set3d(on) {
+      in3d = on; pane.classList.toggle("is3d", on);
+      if (st) st.armZoom(on);
+      if (modeSeg) modeSeg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.m3d === "1") === on)));
+    }
+    if (modeSeg) modeSeg.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      const want3d = b.dataset.m3d === "1";
+      if (!st || !home) return set3d(want3d);
+      st.controls.enableDamping = false; st.controls.update();
+      if (want3d) {
+        set3d(true);
+        const d = Math.max(0.3, home.target.distanceTo(home.pos)), az = 0.34, el = 0.20;
+        const p1 = new THREE.Vector3(home.target.x + d * Math.sin(az) * Math.cos(el), home.target.y + d * Math.sin(el), home.target.z + d * Math.cos(az) * Math.cos(el));
+        fly = { t0: performance.now(), p0: st.camera.position.clone(), q0: st.controls.target.clone(), p1, q1: home.target.clone(), to3d: true };
+      } else {
+        fly = { t0: performance.now(), p0: st.camera.position.clone(), q0: st.controls.target.clone(), p1: home.pos.clone(), q1: home.target.clone(), to3d: false };
+      }
+    });
+    const fit = () => {
+      const r = window.devicePixelRatio || 1, w = c2.clientWidth, h = c2.clientHeight;
+      if (w && h && (c2.width !== Math.round(w * r) || c2.height !== Math.round(h * r))) { c2.width = Math.round(w * r); c2.height = Math.round(h * r); draw(); }
+    };
+    new ResizeObserver(fit).observe(c2);
+    const proj = p => p[2] > 0.05 ? [p[0] / p[2] * G.k[0] + G.k[2], p[1] / p[2] * G.k[1] + G.k[3]] : null;
+
+    function draw() {
+      if (!G) return;
+      const img = imgCache.get(G.id), W = c2.width, H = c2.height;
+      ctx.fillStyle = "#10151c"; ctx.fillRect(0, 0, W, H);
+      if (!img || !img.complete) return;
+      const { w, h, ox, oy } = letterbox(W, H), s = Math.max(w, h) / 960 * 1.25;
+      ctx.save(); ctx.translate(ox, oy);
+      ctx.drawImage(img, 0, 0, w, h);
+      if (G.ext.u0 < 0 || G.ext.u1 > 1 || G.ext.v0 < 0 || G.ext.v1 > 1) { ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = Math.max(1, s * 0.8); ctx.strokeRect(0, 0, w, h); }   // the image edge, when a path runs past it
+      for (const m of DRAW) {
+        if (hidden.has(m)) continue;
+        const uv = G.curves[m].map(proj).filter(Boolean); if (uv.length < 2) continue;
+        const c = uv.length > 2 ? smoothPath(uv, w, h) : uv.map(q => [q[0] * w, q[1] * h]);
+        ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+        ctx.strokeStyle = "rgba(255,255,255,.92)"; ctx.lineWidth = 6.2 * s;
+        ctx.beginPath(); ctx.moveTo(...c[0]); c.slice(1).forEach(q => ctx.lineTo(...q)); ctx.stroke();
+        ctx.strokeStyle = COLOR[m]; ctx.lineWidth = 3.6 * s; ctx.stroke();
+        const r = 6 * s, e = c[c.length - 1];
+        ctx.fillStyle = COLOR[m]; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * s;
+        ctx.beginPath(); ctx.arc(c[0][0], c[0][1], r, 0, 7); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.rect(e[0] - r * .8, e[1] - r * .8, r * 1.6, r * 1.6); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    function solid(pts, r, hex) {
+      const mat = () => new THREE.MeshLambertMaterial({ color: new THREE.Color(hex).convertSRGBToLinear() });
+      const g = new THREE.Group(), q = [pts[0]];
+      for (const p of pts) if (p.distanceTo(q[q.length - 1]) > 1e-4) q.push(p);   // recorded paths repeat points while the hand rests; a centripetal spline turns those into NaN
+      if (q.length > 1) g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q, false, "centripetal"), Math.max(24, q.length * 12), r, 8, false), mat()));
+      const a = new THREE.Mesh(new THREE.SphereGeometry(r * 2.6, 18, 12), mat()); a.position.copy(pts[0]); g.add(a);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(r * 4, r * 4, r * 4), mat()); b.position.copy(pts[pts.length - 1]); g.add(b);
+      return g;
+    }
+    function build3D() {
+      if (!st) return;
+      if (trajs) { st.scene.remove(trajs); disposeTree(trajs); }
+      const zs = [...G.curves.gt, ...G.curves.ours].map(p => p[2]).sort((a, b) => a - b), r = zs[zs.length >> 1] * 0.0032 / G.k[0];   // same on-screen thickness in every scene: depth / normalized focal length
+      trajs = new THREE.Group();
+      for (const m of DRAW) { const pts = G.curves[m].map(V); if (pts.length < 2) continue; const o = solid(pts, r, COLOR[m]); o.name = m; o.visible = !hidden.has(m); trajs.add(o); }
+      st.scene.add(trajs); st.dirty = true;
+    }
+    function frameHome() {   // the image's camera: at the origin, looking down the optical axis
+      const zs = [...G.curves.gt, ...G.curves.ours].map(p => p[2]).sort((a, b) => a - b);
+      home = { pos: new THREE.Vector3(0, 0, 0), target: new THREE.Vector3(0, 0, -zs[zs.length >> 1]) };
+      fly = null; st.controls.enableDamping = false;
+      st.camera.position.copy(home.pos); st.controls.target.copy(home.target);
+      st.camera.updateProjectionMatrix(); st.controls.update(); st.controls.enableDamping = true; st.dirty = true;
+    }
+    function legend() {
+      $("#gal-legend").innerHTML = M.map(([m, name, col]) => `<button type="button" data-m="${m}" aria-pressed="${!hidden.has(m)}"><span class="sw" style="background:${col}"></span>${name}${m === "gt" ? "" : ` <span class="v">${G ? G.ade_cm[m].toFixed(1) + " cm" : ""}</span>`}</button>`).join("");
+    }
+    async function select(g) {
+      G = g;
+      $("#gal-grid").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === g.id)));
+      $("#gal-prompt").textContent = `“${g.prompt}”`;
+      set3d(false); legend();
+      if (!imgCache.has(g.id)) { const im = new Image(); im.onload = () => { if (G === g) draw(); }; im.src = g.image; imgCache.set(g.id, im); }
+      draw();
+      if (!st) return;
+      frameHome();
+      msg.hidden = false; msg.textContent = "Loading point cloud…";
+      try {
+        if (!cloudCache.has(g.id)) cloudCache.set(g.id, afterIntro.then(() => fetchBytes(`assets/gallery/${g.id}.txt${g.v ? "?v=" + g.v : ""}`)));
+        const bytes = await cloudCache.get(g.id);
+        if (G !== g) return;
+        if (cloudObj) { st.scene.remove(cloudObj); disposeTree(cloudObj); }
+        const zs = [...g.curves.gt, ...g.curves.ours].map(p => p[2]).sort((a, b) => a - b);
+        cloudObj = makePoints(g, bytes, C, zs[zs.length >> 1] / g.camera.fy * g.camera.stride * 2.75);
+        st.scene.add(cloudObj); build3D(); msg.hidden = true;
+      } catch (e) { msg.textContent = "The point cloud could not be loaded."; }
+    }
+    $("#gal-legend").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return; const m = b.dataset.m;
+      hidden.has(m) ? hidden.delete(m) : hidden.add(m); legend(); draw();
+      if (trajs) { const o = trajs.getObjectByName(m); if (o) o.visible = !hidden.has(m); st.dirty = true; }
+    });
+    $("#gal-grid").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      select(cases.find(c => c.id === b.dataset.id));
+      const r = pane.getBoundingClientRect();   // bring the viewer into view unless it already is
+      if (r.top < 0 || r.bottom > innerHeight) pane.scrollIntoView({ behavior: REDUCE ? "auto" : "smooth", block: r.height > innerHeight ? "start" : "center" });
+    });
+    function applyFilter(fid) {
+      curFilter = fid;
+      const pred = (FILTERS.find(f => f[0] === fid) || FILTERS[4])[2];
+      $("#gal-tabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.f === fid)));
+      $("#gal-grid").querySelectorAll(".gal-card").forEach(card => {
+        const c = cases.find(x => x.id === card.dataset.id);
+        card.hidden = !c || !pred(c);
+      });
+    }
+    $("#gal-tabs").addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      applyFilter(b.dataset.f);
+    });
+    const inlineCases = $("#gal-data").textContent;
+    const galleryCases = inlineCases ? Promise.resolve(JSON.parse(inlineCases)) : fetch("assets/gallery/cases.json?v=jar").then(r => r.json());
+    galleryCases.then(list => {
+      cases = list;
+      $("#gal-tabs").innerHTML = FILTERS.map(([fid, label, pred]) => `<button class="tab" role="tab" type="button" data-f="${fid}" aria-selected="${fid === curFilter}">${label} (${list.filter(pred).length})</button>`).join("");
+      $("#gal-grid").innerHTML = list.map(c => `<button class="gal-card" type="button" data-id="${c.id}" data-g="${c.group}" aria-pressed="false"><img src="${c.thumb}" alt="${c.dataset}: ${c.prompt.replace(/"/g, "&quot;")}" loading="lazy"><span><b>${c.dataset}</b><br>${["ours", "afun", "hamster"].map(m => `<i class="d" style="--c:${COLOR[m]}">${c.ade_cm[m].toFixed(1)}</i>`).join(" ")} cm</span></button>`).join("");
+      applyFilter(curFilter);
+      fit(); if (list.length) select(list.find(c => c.id === "g08") || list[0]);
+    }).catch(() => { msg.textContent = "The gallery could not be loaded."; });
+  })();
+
+
+  /* ---------- copy bibtex ---------- */
+  $("#copy").addEventListener("click", () => {
+    const t = $("#bibtext").textContent, btn = $("#copy");
+    const done = () => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy", 1600); };
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($("#bibtext")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected"; };
+    try { navigator.clipboard.writeText(t).then(done, fallback); } catch (e) { fallback(); }
+  });
+})();
+</script>
+<script>/* start drawing the logo once the main script has set up, so its first frames are not blocked */ requestAnimationFrame(() => document.querySelector(".logo").classList.add("go"));</script>
+
+</body>
+</html>
